@@ -263,14 +263,14 @@
    and before the remaining application code. No external script or library is required. */
 const SUPABASE_URL='https://qyjimdveoghgjmxetilw.supabase.co';const SUPABASE_PUBLISHABLE_KEY='sb_publishable_sQzWhG1BPEr3qvb_PfWW4g_nDzX9VM-';
 const cloud={
-  session:null, userId:null, workspace:null, version:0, isDeputy:false, access:{enabled:false,has_code:false}, ready:false, queue:Promise.resolve(), pending:null, revision:0, savedRevision:0, failed:false, conflict:false, timer:null, started:false, polling:false, authMode:'login', signupEmail:'',
+  session:null, userId:null, workspace:null, version:0, isDeputy:false, access:{enabled:false,has_code:false}, ready:false, queue:Promise.resolve(), pending:null, revision:0, savedRevision:0, failed:false, conflict:false, saveError:null, timer:null, started:false, polling:false, authMode:'login', signupEmail:'',
   key:'hlebny-supabase-auth-v1',
    request:async(path,options={})=>{
     if(!/^sb_publishable_[A-Za-z0-9_-]+$/.test(SUPABASE_PUBLISHABLE_KEY)||SUPABASE_PUBLISHABLE_KEY==='sb_publishable_...')throw new Error('Укажите полный publishable key в начале блока Supabase.');
     const headers={apikey:SUPABASE_PUBLISHABLE_KEY,...(options.body?{'Content-Type':'application/json'}:{}),...(options.headers||{})};
     const response=await fetch(`${SUPABASE_URL}${path}`,{method:options.method||'GET',headers,...(options.body?{body:JSON.stringify(options.body)}:{}),...(options.keepalive?{keepalive:true}:{})});
     const text=await response.text();let data=null;if(text){try{data=JSON.parse(text)}catch{throw new Error(`Некорректный ответ Supabase (${response.status})`)}}
-    if(!response.ok){const error=new Error(data?.msg||data?.message||data?.error_description||data?.error||`Supabase: ${response.status}`);error.status=response.status;error.code=data?.code;throw error}
+    if(!response.ok){const message=data?.msg||data?.message||data?.error_description||data?.error;const error=new Error(typeof message==='string'&&message?message:`Supabase: ${response.status}`);error.status=response.status;error.code=data?.code;throw error}
     return data;
   },
   auth:async(path,options={})=>{
@@ -281,7 +281,7 @@ const cloud={
   remember:session=>{cloud.session=session;if(session)sessionStorage.setItem(cloud.key,JSON.stringify(session));else sessionStorage.removeItem(cloud.key)},
   refresh:async()=>{try{const session=await cloud.request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:cloud.session.refresh_token}});cloud.remember(session)}catch(error){cloud.remember(null);cloud.lock();throw error}},
   lock:()=>{
-    cloud.ready=false;cloud.failed=false;cloud.conflict=false;cloud.pending=null;cloud.revision=0;cloud.savedRevision=0;cloud.userId=null;cloud.workspace=null;cloud.version=0;cloud.isDeputy=false;cloud.access={enabled:false,has_code:false};
+    cloud.ready=false;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.pending=null;cloud.revision=0;cloud.savedRevision=0;cloud.userId=null;cloud.workspace=null;cloud.version=0;cloud.isDeputy=false;cloud.access={enabled:false,has_code:false};
     if(cloud.timer!==null){clearTimeout(cloud.timer);cloud.timer=null}
     if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}deliveryDirty=false;
     state=normalizeState({});selectedStoreId='';$('delivery-screen').classList.add('hidden');$('client-list-screen').classList.remove('hidden');$('deputy-workspace').classList.add('hidden');
@@ -328,7 +328,7 @@ const cloud={
     state.stores.forEach((store,index)=>{if(store.order==null)store.order=index});
     state.reports=state.reports.map(report=>({...report,id:report.id||`${report.storeId}|${report.date}|${report.trip||'Утро'}`,trip:report.trip||'Утро',paymentType:report.paymentType||'cash',paymentStatusDefined:report.paymentStatusDefined??!!report.paymentType,invoiceReceived:!!report.invoiceReceived,locked:report.locked??true}));
       cloud.version=Number(data.version)||0;
-      if(initial||changed||revoked){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.revision=0;cloud.savedRevision=0;if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}deliveryDirty=false;selectedStoreId='';$('delivery-screen').classList.add('hidden');$('client-list-screen').classList.remove('hidden');$('delivery-back-top').classList.add('hidden');$('route-trip-selector').classList.add('hidden');document.querySelector('.topbar').classList.remove('clients-active');activeResultDates=[];rangeDraftDates=[];initialize();navTo('home')}
+      if(initial||changed||revoked){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.revision=0;cloud.savedRevision=0;if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}deliveryDirty=false;selectedStoreId='';$('delivery-screen').classList.add('hidden');$('client-list-screen').classList.remove('hidden');$('delivery-back-top').classList.add('hidden');$('route-trip-selector').classList.add('hidden');document.querySelector('.topbar').classList.remove('clients-active');activeResultDates=[];rangeDraftDates=[];initialize();navTo('home')}
       else{initializeStorage();applySettings();renderHome();renderProducts();renderStores();renderClients();renderWarehouse();renderSummary();renderResults();renderGifts();renderInvoices();renderReconciliation();if(selectedStoreId&&!storeById(selectedStoreId)){closeDelivery()}else if(selectedStoreId){renderDelivery()}}
       initializeStorage();translatePage();
       if(loaded.archive||loaded.deliveryArchive||loaded.archivedReports||loaded.archivedDeliveryDrafts)cloud.enqueue();
@@ -340,7 +340,7 @@ const cloud={
   poll:async()=>{
     if(!cloud.ready||cloud.polling)return;cloud.polling=true;
     try{const data=await cloud.workspaceData();if(!data||!data.workspace_id)return;const revoked=cloud.isDeputy&&!data.is_deputy;
-      if(revoked){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.revision=0;cloud.savedRevision=0;cloud.apply(data)}
+      if(revoked){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.revision=0;cloud.savedRevision=0;cloud.apply(data)}
       else if(!cloud.pending&&!deliveryDirty&&cloud.revision===cloud.savedRevision&&!cloud.failed){cloud.apply(data)}
       else{cloud.access=data.own_access||cloud.access;renderDeputy()}
     }catch(error){console.error(error)}finally{cloud.polling=false}
@@ -399,13 +399,14 @@ const cloud={
     const pending=cloud.pending,revision=cloud.revision;cloud.pending=null;
     cloud.queue=cloud.queue.catch(()=>{}).then(async()=>{
       if(pending.workspace!==cloud.workspace)return;
-      try{const result=await cloud.auth('/rest/v1/rpc/save_accounting_state',{method:'POST',body:{payload:pending.payload,expected_version:cloud.version},keepalive:JSON.stringify(pending.payload).length<60000});if(pending.workspace!==cloud.workspace)return;cloud.version=Number(result?.version)||cloud.version;cloud.savedRevision=revision;cloud.failed=false;cloud.conflict=false;clearStorageWarning();if(cloud.pending)cloud.run()}
-      catch(error){if(pending.workspace!==cloud.workspace)return;console.error(error);if(error.message==='DEPUTY_ACCESS_REVOKED'){cloud.pending=null;cloud.failed=false;cloud.conflict=false;await cloud.poll();return}if(error.message==='ACCOUNTING_HISTORY_LOCKED'||error.message==='ACCOUNTING_HISTORY_OWNER_ONLY'){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.revision=cloud.savedRevision;clearStorageWarning();toast(historyLockWords().denied);try{const data=await cloud.workspaceData();if(data)cloud.apply(data,true)}catch(refreshError){console.error(refreshError)}return}if(error.message==='ACCOUNTING_VERSION_CONFLICT'||error.code==='40001'){cloud.conflict=true;cloud.failed=true;if(!cloud.pending){cloud.pending=pending;cloud.revision=revision}storageWarning();toast(deputyWords().conflict);return}if(!cloud.pending){cloud.pending=pending;cloud.revision=revision}cloud.failed=true;storageWarning();toast('Не удалось сохранить данные в Supabase. Нажмите «Повторить».')}
+      try{const result=await cloud.auth('/rest/v1/rpc/save_accounting_state',{method:'POST',body:{payload:pending.payload,expected_version:cloud.version},keepalive:JSON.stringify(pending.payload).length<60000});if(pending.workspace!==cloud.workspace)return;cloud.version=Number(result?.version)||cloud.version;cloud.savedRevision=revision;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;clearStorageWarning();if(cloud.pending)cloud.run()}
+      catch(error){if(pending.workspace!==cloud.workspace)return;console.error(error);if(error.message==='DEPUTY_ACCESS_REVOKED'){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;await cloud.poll();return}if(error.message==='ACCOUNTING_HISTORY_LOCKED'||error.message==='ACCOUNTING_HISTORY_OWNER_ONLY'){if(!cloud.pending){cloud.pending=pending;cloud.revision=revision}cloud.failed=true;cloud.conflict=false;cloud.saveError=error;storageWarning();return}if(error.message==='ACCOUNTING_VERSION_CONFLICT'||error.code==='40001'){cloud.conflict=true;cloud.failed=true;cloud.saveError=error;if(!cloud.pending){cloud.pending=pending;cloud.revision=revision}storageWarning();toast(deputyWords().conflict);return}if(!cloud.pending){cloud.pending=pending;cloud.revision=revision}cloud.failed=true;cloud.conflict=false;cloud.saveError=error;storageWarning();toast(storageWords().failed)}
     });
   },
   retry:()=>{
     if(!cloud.ready)return false;
-    if(cloud.conflict){if(confirm(deputyWords().discard)){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.revision=cloud.savedRevision;if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}deliveryDirty=false;cloud.poll()}return true}
+    if(cloud.conflict){if(confirm(deputyWords().discard)){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.revision=cloud.savedRevision;if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}deliveryDirty=false;cloud.poll()}return true}
+    if(cloud.saveError?.message==='ACCOUNTING_HISTORY_LOCKED'||cloud.saveError?.message==='ACCOUNTING_HISTORY_OWNER_ONLY'){if(confirm(deputyWords().discard)){cloud.workspaceData().then(data=>{if(data?.workspace_id===cloud.workspace){cloud.apply(data,true);clearStorageWarning();toast(historyLockWords().denied)}}).catch(error=>{console.error(error);cloud.saveError=error;storageWarning()})}return true}
     if(cloud.failed){cloud.failed=false;cloud.run();return true}
     if(!cloud.pending)cloud.enqueue();
     return true;
@@ -478,7 +479,9 @@ window.addEventListener('pagehide',()=>{if(cloud.ready&&cloud.pending){const pen
 		const money=value=>formatMoney(value),receiptMoney=value=>formatMoney(value,true);
 		const dateText=value=>{if(!value)return '';const [y,m,d]=value.split('-');return `${d}.${m}.${y}`};
 		let storageFailure='';
-		function storageWarning(scope='full'){storageFailure=scope;const language=state.settings.language||'ru',message=cloud.conflict?deputyWords().conflict:{ru:'Не удалось сохранить данные в Supabase. Проверьте соединение и нажмите «Повторить».',az:'Məlumatları Supabase-də saxlamaq mümkün olmadı. Bağlantını yoxlayın və «Təkrar et» seçin.',en:'Could not save to Supabase. Check the connection and select Retry.'}[language];$('storage-warning-text').textContent=message;$('retry-storage').textContent={ru:'Повторить',az:'Təkrar et',en:'Retry'}[language];$('storage-warning').classList.remove('hidden')}
+		function storageWords(){return ({ru:{failed:'Не удалось сохранить данные в Supabase.',retry:'Повторить',connection:'Проверьте соединение и нажмите «Повторить».',permissions:'Нет доступа к сохранению в Supabase. Обратитесь к владельцу проекта.',missing:'Функция сохранения не найдена в Supabase. Обратитесь к владельцу проекта.',session:'Сеанс входа истёк. Войдите снова.',history:'История заблокирована. Нажмите «Повторить», чтобы загрузить сохранённые данные; несохранённые изменения будут отменены.'},az:{failed:'Məlumatları Supabase-də saxlamaq mümkün olmadı.',retry:'Təkrar et',connection:'Bağlantını yoxlayın və «Təkrar et» seçin.',permissions:'Supabase-də saxlama icazəsi yoxdur. Layihə sahibinə müraciət edin.',missing:'Supabase-də saxlama funksiyası tapılmadı. Layihə sahibinə müraciət edin.',session:'Giriş sessiyasının müddəti bitib. Yenidən daxil olun.',history:'Tarixçə kilidlənib. Saxlanmış məlumatları yükləmək üçün «Təkrar et» seçin; saxlanmamış dəyişikliklər ləğv olunacaq.'},en:{failed:'Could not save to Supabase.',retry:'Retry',connection:'Check the connection and select Retry.',permissions:'Saving to Supabase is not permitted. Contact the project owner.',missing:'The save function was not found in Supabase. Contact the project owner.',session:'Your sign-in session expired. Sign in again.',history:'History is locked. Select Retry to load the saved data; unsaved changes will be discarded.'}})[state.settings.language]||{}}
+		function storageErrorMessage(error){const words=storageWords(),message=typeof error?.message==='string'?error.message:'',code=error?.code||'',status=error?.status;if(message==='ACCOUNTING_HISTORY_LOCKED'||message==='ACCOUNTING_HISTORY_OWNER_ONLY')return words.history;if(code==='PGRST202'||code==='42883'||/could not find.*function|function.*does not exist/i.test(message))return words.missing;if(status===401||status===403||code==='42501'||/permission denied/i.test(message))return status===401&&!/permission denied/i.test(message)?words.session:words.permissions;if(!status||error instanceof TypeError||/failed to fetch|networkerror|network request failed|load failed/i.test(message))return words.connection;const details=message.replace(/\s+/g,' ').slice(0,180);return details?`${details}${code&&details!==code?` (${code})`:''}`:`Supabase: ${status}${code?` (${code})`:''}`}
+		function storageWarning(scope='full'){storageFailure=scope;const words=storageWords(),message=cloud.conflict?deputyWords().conflict:`${words.failed} ${storageErrorMessage(cloud.saveError)}`;$('storage-warning-text').textContent=message;$('retry-storage').textContent=words.retry;$('storage-warning').classList.remove('hidden')}
 		function clearStorageWarning(scope='full'){if(storageFailure&&scope!=='full'&&storageFailure!==scope)return;storageFailure='';$('storage-warning').classList.add('hidden')}
 		function persistActive(){cloud.enqueue(true)}
 		function persistState(){cloud.enqueue();deliveryDirty=false}
