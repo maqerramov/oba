@@ -249,7 +249,7 @@
 		const KEY='hlebny-uchet-v1',STORAGE_VERSION=2;
 		const STORAGE={workspace:(user,workspace)=>`${KEY}:workspace:${user}:${workspace}`,active:user=>`${KEY}:active-workspace:${user}`,version:`${KEY}:version`};
 		// Bump this together with version.json when publishing a new application version.
-		const APP_VERSION='1.0.0';
+		const APP_VERSION='1.0.1';
 		const accountingDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Baku',year:'numeric',month:'2-digit',day:'2-digit'});
 		const today=()=>{const parts=Object.fromEntries(accountingDateFormat.formatToParts(new Date()).map(part=>[part.type,part.value]));return `${parts.year}-${parts.month}-${parts.day}`};
 		const defaults={products:[],stores:[],reports:[],loads:[],deliveryDrafts:[],debtTransactions:[],debtEntries:{},gifts:[],monthlySalesArchive:{},receiptMetadata:{},receivedInvoices:{},lastBackupAt:null,trips:['Утро','День','Вечер'],settings:{language:'ru',currency:'AZN',dark:true,monoPrint:false,expeditor:'Terlan',supplier:'Xirdalan zavod coreyi',deliveryHistoryLocked:true}};
@@ -261,13 +261,62 @@
 		function sessionUser(session){if(session?.user?.id)return session.user.id;try{const token=session?.access_token?.split('.')[1];if(!token)return null;const encoded=token.replace(/-/g,'+').replace(/_/g,'/'),payload=JSON.parse(atob(encoded.padEnd(Math.ceil(encoded.length/4)*4,'=')));return payload.sub||null}catch{return null}}
 		function localUser(){return cloud.userId||sessionUser(cloud.session)}
 		function readLocal(workspace){const user=localUser();if(!user)return null;const id=workspace||readStorage(STORAGE.active(user));if(!id)return null;const cached=readStorage(STORAGE.workspace(user,id));return cached?.workspace===id&&cached.state&&typeof cached.state==='object'?cached:null}
-		function persistLocal(dirty=false){const user=localUser(),workspace=cloud.workspace;if(!user||!workspace)return;const cached={workspace,user,version:cloud.version,dirty,isDeputy:cloud.isDeputy,access:cloud.access,state:structuredClone(state)};writeStorage(STORAGE.workspace(user,workspace),cached);writeStorage(STORAGE.active(user),workspace)}
+		function persistLocal(dirty=false){const user=localUser(),workspace=cloud.workspace;if(!user||!workspace)return;const cached={workspace,user,version:cloud.version,dirty,isDeputy:cloud.isDeputy,access:cloud.access,state:structuredClone(state),base:cloud.base?structuredClone(cloud.base):null};writeStorage(STORAGE.workspace(user,workspace),cached);writeStorage(STORAGE.active(user),workspace)}
 		function localSaved(){cloud.dirty=false;try{persistLocal(false)}catch{}}
 		function isOffline(error){return !!error&&(!navigator.onLine||!error.status&&(!error.code||error.code==='NETWORK_ERROR')&&(!error.message||error instanceof TypeError||/failed to fetch|network|load failed|offline|timeout|aborted/i.test(error.message)))}
-		function retryable(error){return !error||isOffline(error)||error.status===408||error.status===429||error.status>=500}
+		function retryable(error){return !error||isOffline(error)||error.message==='ACCOUNTING_VERSION_CONFLICT'||error.code==='40001'||error.status===408||error.status===429||error.status>=500}
 		function sameLocalState(left,right){const sorted=value=>{if(Array.isArray(value))return value.map(sorted);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,sorted(value[key])]));return value};return JSON.stringify(sorted(normalizeState(left)))===JSON.stringify(sorted(normalizeState(right)))}
 		function normalizeState(old={}){const state=normalizeStateData(old);state.receivedInvoices=state.receivedInvoices&&typeof state.receivedInvoices==='object'&&!Array.isArray(state.receivedInvoices)?state.receivedInvoices:{};return state}
 		function normalizeStateData(old){const state={...defaults,...old,settings:{...defaults.settings,...(old.settings||{})},products:Array.isArray(old.products)?old.products:[],stores:Array.isArray(old.stores)?old.stores:[],reports:Array.isArray(old.reports)?old.reports:[],loads:Array.isArray(old.loads)?old.loads:[],deliveryDrafts:Array.isArray(old.deliveryDrafts)?old.deliveryDrafts:[],debtTransactions:Array.isArray(old.debtTransactions)?old.debtTransactions:[],debtEntries:old.debtEntries&&typeof old.debtEntries==='object'&&!Array.isArray(old.debtEntries)?old.debtEntries:{},gifts:Array.isArray(old.gifts)?old.gifts:[],monthlySalesArchive:old.monthlySalesArchive&&typeof old.monthlySalesArchive==='object'&&!Array.isArray(old.monthlySalesArchive)?old.monthlySalesArchive:{},receiptMetadata:old.receiptMetadata&&typeof old.receiptMetadata==='object'&&!Array.isArray(old.receiptMetadata)?old.receiptMetadata:{}};const legacy=archiveFrom(old);state.reports=mergeHistory(state.reports,legacy.reports,'reports');state.deliveryDrafts=mergeHistory(state.deliveryDrafts,legacy.deliveryDrafts,'deliveryDrafts');for(const oldReport of legacy.reports){const report=state.reports.find(item=>historyKey(item,'reports')===historyKey(oldReport,'reports'));if(report&&oldReport.id&&oldReport.id!==report.id&&state.debtEntries[oldReport.id]){state.debtEntries={...state.debtEntries};if(!state.debtEntries[report.id])state.debtEntries[report.id]=state.debtEntries[oldReport.id];delete state.debtEntries[oldReport.id]}}delete state.archive;delete state.deliveryArchive;delete state.archivedReports;delete state.archivedDeliveryDrafts;return state}
+		function canonicalState(value){const result=normalizeState(value);result.reports=result.reports.map(report=>({...report,id:report.id||`${report.storeId}|${report.date}|${report.trip||'Утро'}`,trip:report.trip||'Утро',paymentType:report.paymentType||'cash',paymentStatusDefined:report.paymentStatusDefined??!!report.paymentType,invoiceReceived:!!report.invoiceReceived,locked:report.locked??true}));result.products.forEach((product,index)=>{if(product.order==null)product.order=index});result.stores.forEach(store=>{if(store.openingDebt==null)store.openingDebt=Number(store.opening_debt)||0;if(store.order==null)store.order=index});return result}
+		function stableValue(value){if(Array.isArray(value))return value.map(stableValue);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,stableValue(value[key])]));return value}
+		function equalState(a,b){return JSON.stringify(stableValue(a))===JSON.stringify(stableValue(b))}
+		function recordKey(field,record){if(!record||typeof record!=='object')return null;if(field==='reports')return record.storeId&&record.date?`${record.storeId}|${record.date}|${record.trip||'Утро'}`:record.id||null;if(field==='deliveryDrafts')return record.key||null;if(field==='loads')return record.date&&record.trip&&record.productId?`${record.date}|${record.trip}|${record.productId}`:record.id||null;if(field==='gifts')return record.storeId&&record.date&&record.trip&&record.productId?`${record.storeId}|${record.date}|${record.trip}|${record.productId}`:record.id||null;if(field==='items')return record.productId||record.id||null;if(field==='priceHistory')return record.date??null;return record.id||null}
+		function mergeState(base,remote,local,field=''){
+			if(equalState(local,base))return remote;if(equalState(remote,base)||equalState(local,remote))return local;
+			if(local===undefined)return equalState(remote,base)?undefined:remote;if(remote===undefined)return equalState(local,base)?undefined:local;
+			if(Array.isArray(base||remote||local)&&Array.isArray(remote)&&Array.isArray(local)){
+				const baseList=Array.isArray(base)?base:[],key=item=>recordKey(field,item),keyed=[...baseList,...remote,...local].every(item=>key(item)!==null);
+				if(!keyed)return local;
+				const oldMap=new Map(baseList.map(item=>[key(item),item])),remoteMap=new Map(remote.map(item=>[key(item),item])),localMap=new Map(local.map(item=>[key(item),item])),keys=new Set([...remoteMap.keys(),...localMap.keys(),...oldMap.keys()]),result=new Map();
+				for(const id of keys){const old=oldMap.get(id),server=remoteMap.get(id),mine=localMap.get(id);if(!mine){if(!server||equalState(server,old))continue;result.set(id,server);continue}if(!server){if(!old||equalState(mine,old))continue;result.set(id,mine);continue}if(!old){result.set(id,mergeState({},server,mine,field));continue}result.set(id,mergeState(old,server,mine,field))}
+				const order=local.map(key),oldOrder=baseList.map(key),remoteOrder=remote.map(key),ordered=equalState(order,oldOrder)?remoteOrder:order;
+				return [...ordered.filter(id=>result.has(id)).map(id=>result.get(id)),...[...result.entries()].filter(([id])=>!ordered.includes(id)).map(([,item])=>item)];
+			}
+			if(!remote||!local||typeof remote!=='object'||typeof local!=='object'||Array.isArray(remote)||Array.isArray(local))return local;
+			const old=base&&typeof base==='object'?base:{},result={...remote};for(const key of new Set([...Object.keys(old),...Object.keys(remote),...Object.keys(local)])){const value=mergeState(old[key],remote[key],local[key],key);if(value===undefined)delete result[key];else result[key]=value}return result;
+		}
+		function mergeAccountingState(base,remote,local){
+			const normalized=canonicalState(remote),mine=canonicalState(local),old=base?canonicalState(base):null;
+			const merged=old?mergeState(old,normalized,mine):mergeState({},normalized,mine);
+			if(!old){for(const field of ['reports','deliveryDrafts','loads','products','stores','gifts','debtTransactions']){const keys=new Set((mine[field]||[]).map(item=>recordKey(field,item)));merged[field]=[...(mine[field]||[]),...(normalized[field]||[]).filter(item=>!keys.has(recordKey(field,item)))]}}
+			merged.debtEntries={...(normalized.debtEntries||{}),...(merged.debtEntries||{})};
+			for(const report of merged.reports||[]){const key=report.id||`${report.storeId}|${report.date}|${report.trip||'Утро'}`,alias=`${report.storeId}|${report.date}|${report.trip||'Утро'}`,amount=report.paymentType==='debt'||report.paymentType==='cash'?(report.debtAmount==null?(report.paymentType==='debt'?(report.items?reportTotal(report):Number(report.archivedTotal??report.archiveDisplayTotal)||0):0):Number(report.debtAmount)||0):0;if(amount)merged.debtEntries[key]={storeId:report.storeId,date:report.date,amount};else{delete merged.debtEntries[key];delete merged.debtEntries[alias]}}
+			return merged;
+		}
+		function renderCloudState(){
+			const input=document.activeElement,editing=input?.matches?.('[data-issued],[data-returned],[data-load]');
+			if(!editing&&state.trips.includes(state.selectedTrip)&&state.selectedTrip!==selectedTrip){selectedTrip=state.selectedTrip;if(!$('delivery-screen').classList.contains('hidden'))deliveryTrip=selectedTrip;selectedWarehouseTrip=selectedTrip}
+			withPreservedInputs(()=>{initializeStorage();applySettings();renderHome();renderProducts();renderStores();renderClients();renderWarehouse();renderSummary();renderResults();renderGifts();renderInvoices();renderReconciliation();if(selectedStoreId&&!storeById(selectedStoreId))closeDelivery();else if(selectedStoreId)renderDelivery()});
+		}
+		const cloudSync={
+			socket:null,workspace:null,timer:null,heartbeat:null,joined:false,ref:0,attempt:0,queuedVersion:null,
+			close(){if(this.timer!==null)clearTimeout(this.timer);if(this.heartbeat!==null)clearInterval(this.heartbeat);this.timer=null;this.heartbeat=null;this.workspace=null;this.joined=false;this.queuedVersion=null;if(this.socket){this.socket.onclose=null;this.socket.close();this.socket=null}},
+			send(event,payload,topic='phoenix',ref=String(++this.ref)){if(this.socket?.readyState!==WebSocket.OPEN)return false;this.socket.send(JSON.stringify({topic,event,payload,ref}));return true},
+			connect(){
+				const workspace=cloud.workspace,token=cloud.session?.access_token;if(!workspace||!token||!navigator.onLine||typeof WebSocket==='undefined')return;
+				if(this.workspace===workspace&&this.socket)return;
+				this.close();this.workspace=workspace;
+				const url=new URL(SUPABASE_URL);url.protocol=url.protocol==='https:'?'wss:':'ws:';url.pathname='/realtime/v1/websocket';url.searchParams.set('apikey',SUPABASE_PUBLISHABLE_KEY);url.searchParams.set('vsn','1.0.0');
+				const socket=new WebSocket(url.href),topic=`realtime:oba:${workspace}`;this.socket=socket;
+				socket.onopen=()=>{if(this.socket!==socket)return;this.send('phx_join',{config:{broadcast:{self:false},private:false},access_token:token},topic)};
+				socket.onmessage=event=>{if(this.socket!==socket)return;let message;try{message=JSON.parse(event.data)}catch{return}if(message.topic!==topic)return;if(message.event==='phx_reply'&&message.payload?.status==='ok'){this.joined=true;this.attempt=0;if(this.heartbeat===null)this.heartbeat=setInterval(()=>this.send('heartbeat',{}),25000);if(this.queuedVersion!==null)this.notify(this.queuedVersion);cloud.poll();return}if(message.event==='phx_reply'&&message.payload?.status==='error'){console.error(message.payload);socket.close();return}if(message.event==='broadcast'&&message.payload?.event==='sync'&&message.payload?.payload?.version!==cloud.version)cloud.poll()};
+				socket.onerror=()=>{};
+				socket.onclose=()=>{if(this.socket!==socket)return;this.socket=null;this.joined=false;if(this.heartbeat!==null){clearInterval(this.heartbeat);this.heartbeat=null}if(this.workspace===workspace&&navigator.onLine){this.attempt++;this.timer=setTimeout(()=>{this.timer=null;this.connect()},Math.min(30000,1000*2**Math.min(this.attempt,5)))}};
+			},
+			// The public channel carries only a revision signal; all data is fetched through authenticated RPC.
+			notify(version){this.queuedVersion=version;if(!this.joined||!this.workspace)return;if(this.send('broadcast',{type:'broadcast',event:'sync',payload:{version}},`realtime:oba:${this.workspace}`))this.queuedVersion=null}
+		};
 		function archiveFrom(old){const sources=[old?.archive,old?.deliveryArchive].filter(source=>source&&typeof source==='object'),data=emptyArchive();for(const source of sources){const unpacked=unpackArchive(source);for(const kind of ['reports','deliveryDrafts'])if(Array.isArray(unpacked[kind]))data[kind].push(...unpacked[kind]);if(Array.isArray(unpacked.drafts))data.deliveryDrafts.push(...unpacked.drafts)}if(Array.isArray(old?.archivedReports))data.reports.push(...old.archivedReports);if(Array.isArray(old?.archivedDeliveryDrafts))data.deliveryDrafts.push(...old.archivedDeliveryDrafts);return data}
 		function historyKey(record,kind){return kind==='reports'?(record.storeId&&record.date?`${record.storeId}|${record.date}|${record.trip||'Утро'}`:record.id):record.key}
 		function restoreHistoryRecord(record,kind){if(!record||typeof record!=='object')return null;const restored={...record};if(kind==='reports'){restored.trip=restored.trip||'Утро';restored.id=restored.id||historyKey(restored,kind)}if(!recordDate(restored))return null;if(!Array.isArray(restored.items)||!restored.items.length){if(restored.itemsArchived||restored.archivedTotal!=null||restored.archiveDisplayTotal!=null){restored.itemsArchived=true;if(restored.archivedTotal==null)restored.archivedTotal=restored.archiveDisplayTotal}else if(!Array.isArray(restored.items))restored.items=[]}else delete restored.itemsArchived;return restored}
@@ -332,14 +381,14 @@
 			else if(modal.querySelector('#delivery-gift-form'))clearManualDrafts('gift',selectedStoreId);
 		}
 		function inputSnapshot(){
-			const entries=[];document.querySelectorAll(editableFields).forEach(input=>{const key=fieldKey(input);if(!key||!input.closest('.page.active,.modal')||input.disabled||!input.matches('[data-issued],[data-returned],[data-load],[data-price-store],[data-price-date],#summary-supplier,#setting-expeditor,#setting-supplier'))return;if(document.activeElement!==input&&!input.dataset.edited)return;entries.push({key,value:fieldValue(input),focused:document.activeElement===input,start:input.selectionStart,end:input.selectionEnd,edited:input.dataset.edited})});return entries;
+			const entries=[];document.querySelectorAll(editableFields).forEach(input=>{const key=fieldKey(input);if(!key||!input.closest('.page.active,.modal')||input.disabled||!input.matches('[data-issued],[data-returned],[data-load],[data-price-store],[data-price-date],#summary-supplier,#setting-expeditor,#setting-supplier'))return;if(document.activeElement!==input&&!input.dataset.edited)return;entries.push({key,value:fieldValue(input),focused:document.activeElement===input,start:input.selectionStart,end:input.selectionEnd,edited:input.dataset.edited,recent:Date.now()-Number(input.dataset.editAt||0)<2000})});return entries;
 		}
 		function withPreservedInputs(callback){
 			const entries=inputSnapshot();callback();
-			for(const entry of entries){const input=[...document.querySelectorAll(editableFields)].find(field=>fieldKey(field)===entry.key&&!field.disabled);if(!input)continue;fieldSet(input,entry.value);if(entry.edited)input.dataset.edited=entry.edited;if(entry.focused){input.focus({preventScroll:true});if(typeof entry.start==='number')try{input.setSelectionRange(entry.start,entry.end)}catch{}}}
+			for(const entry of entries){const input=[...document.querySelectorAll(editableFields)].find(field=>fieldKey(field)===entry.key);if(!input)continue;if(entry.focused||entry.recent)input.disabled=false;fieldSet(input,entry.value);if(entry.edited)input.dataset.edited=entry.edited;if(entry.focused&&!input.disabled){input.focus({preventScroll:true});if(typeof entry.start==='number')try{input.setSelectionRange(entry.start,entry.end)}catch{}}}
 		}
 		function trackInput(event){
-			const input=event.target;if(!input?.matches?.(editableFields))return;lastInputAt=Date.now();if(input.id&&input.id.startsWith('cloud-'))return;input.dataset.edited='true';rememberManualDraft(input);
+			const input=event.target;if(!input?.matches?.(editableFields))return;lastInputAt=Date.now();if(input.id&&input.id.startsWith('cloud-'))return;input.dataset.edited='true';input.dataset.editAt=String(lastInputAt);rememberManualDraft(input);
 		}
 		function versionContext(){
 			const modal=$('modal-root'),store=modal.querySelector('[data-save-store-name]'),product=modal.querySelector('[data-save-product-edit]'),debt=modal.querySelector('[data-debt-action]');
@@ -395,7 +444,7 @@
    and before the remaining application code. No external script or library is required. */
 const SUPABASE_URL='https://qyjimdveoghgjmxetilw.supabase.co';const SUPABASE_PUBLISHABLE_KEY='sb_publishable_sQzWhG1BPEr3qvb_PfWW4g_nDzX9VM-';
 const cloud={
-  session:null, userId:null, workspace:null, version:0, isDeputy:false, access:{enabled:false,has_code:false}, ready:false, queue:Promise.resolve(), pending:null, revision:0, savedRevision:0, failed:false, conflict:false, saveError:null, timer:null, started:false, polling:null, sending:false, dirty:false, offline:false, authMode:'login', signupEmail:'',
+  session:null, userId:null, workspace:null, version:0, base:null, isDeputy:false, access:{enabled:false,has_code:false}, ready:false, queue:Promise.resolve(), pending:null, revision:0, savedRevision:0, failed:false, conflict:false, saveError:null, timer:null, started:false, polling:null, sending:false, dirty:false, offline:false, authMode:'login', signupEmail:'',
   key:'hlebny-supabase-auth-v1',
    request:async(path,options={})=>{
     if(!/^sb_publishable_[A-Za-z0-9_-]+$/.test(SUPABASE_PUBLISHABLE_KEY)||SUPABASE_PUBLISHABLE_KEY==='sb_publishable_...')throw new Error('Укажите полный publishable key в начале блока Supabase.');
@@ -414,7 +463,7 @@ const cloud={
   remember:session=>{cloud.session=session;try{if(session)localStorage.setItem(cloud.key,JSON.stringify(session));else localStorage.removeItem(cloud.key)}catch(error){console.error(error);toast('Не удалось сохранить вход на устройстве.')}try{if(session)sessionStorage.setItem(cloud.key,JSON.stringify(session));else sessionStorage.removeItem(cloud.key)}catch(error){console.error(error)}},
   refresh:async()=>{try{const session=await cloud.request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:cloud.session.refresh_token}});cloud.remember(session)}catch(error){if(!isOffline(error)){cloud.remember(null);cloud.lock()}throw error}},
   lock:()=>{
-    cloud.ready=false;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.pending=null;cloud.revision=0;cloud.savedRevision=0;cloud.userId=null;cloud.workspace=null;cloud.version=0;cloud.isDeputy=false;cloud.access={enabled:false,has_code:false};cloud.dirty=false;cloud.offline=false;
+    cloud.ready=false;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.pending=null;cloud.revision=0;cloud.savedRevision=0;cloud.userId=null;cloud.workspace=null;cloud.version=0;cloud.base=null;cloud.isDeputy=false;cloud.access={enabled:false,has_code:false};cloud.dirty=false;cloud.offline=false;cloudSync.close();
     if(cloud.timer!==null){clearTimeout(cloud.timer);cloud.timer=null}
     if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}deliveryDirty=false;
     state=normalizeState({});selectedStoreId='';$('delivery-screen').classList.add('hidden');$('client-list-screen').classList.remove('hidden');$('deputy-workspace').classList.add('hidden');
@@ -447,8 +496,8 @@ const cloud={
   },
   restoreLocal:()=>{
     const cached=readLocal();if(!cached)return false;
-    cloud.userId=cached.user;cloud.workspace=cached.workspace;cloud.version=Number(cached.version)||0;cloud.isDeputy=!!cached.isDeputy;cloud.access=cached.access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=true;cloud.dirty=!!cached.dirty;
-    state=normalizeState(cached.state);state.reports=state.reports.map(report=>({...report,id:report.id||`${report.storeId}|${report.date}|${report.trip||'Утро'}`,trip:report.trip||'Утро',paymentType:report.paymentType||'cash',paymentStatusDefined:report.paymentStatusDefined??!!report.paymentType,invoiceReceived:!!report.invoiceReceived,locked:report.locked??true}));state.products.forEach((product,index)=>{if(product.order==null)product.order=index});state.stores.forEach((store,index)=>{if(store.order==null)store.order=index});if(cloud.dirty){cloud.revision=1;cloud.savedRevision=0;cloud.pending={payload:cloud.snapshot(),workspace:cloud.workspace,version:cloud.version}}
+    cloud.userId=cached.user;cloud.workspace=cached.workspace;cloud.version=Number(cached.version)||0;cloud.base=cached.base?canonicalState(cached.base):null;cloud.isDeputy=!!cached.isDeputy;cloud.access=cached.access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=true;cloud.dirty=!!cached.dirty;
+    state=canonicalState(cached.state);if(cloud.dirty){cloud.revision=1;cloud.savedRevision=0;cloud.pending={payload:cloud.snapshot(),base:cloud.base?structuredClone(cloud.base):null,workspace:cloud.workspace,version:cloud.version}}
     initialize();navTo('home');renderDeputy();$('cloud-login').classList.add('hidden');document.querySelector('.app').classList.remove('hidden');$('cloud-logout').classList.remove('hidden');
     if(cloud.dirty)storageWarning();return true;
   },
@@ -463,33 +512,27 @@ const cloud={
   },
   workspaceData:()=>cloud.auth('/rest/v1/rpc/accounting_workspace',{method:'POST',body:{}}),
   apply:(data,initial=false)=>{
-    const changed=cloud.workspace!==data.workspace_id,revoked=cloud.isDeputy&&!data.is_deputy,loaded=data.state||{},cached=readLocal(data.workspace_id),version=Number(data.version)||0;
-    let pending=(!changed&&cloud.dirty)||(initial&&!cloud.ready&&cached?.dirty);
-    if(pending&&version!==Number(cached?.version??cloud.version)&&sameLocalState(cloud.dirty?state:cached?.state,loaded)){
-      cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.dirty=false;cloud.savedRevision=cloud.revision;cloud.version=version;pending=false;if(initial)showStorageSuccess();
-    }else if(pending&&version!==Number(cached?.version??cloud.version)){
-      cloud.workspace=data.workspace_id;cloud.isDeputy=!!data.is_deputy;cloud.access=data.own_access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=false;
-      if(initial&&!cloud.dirty&&cached){state=normalizeState(cached.state);cloud.version=Number(cached.version)||0;cloud.dirty=true;initialize();navTo('home');renderDeputy()}
-      cloud.conflict=true;cloud.failed=true;cloud.saveError=null;cloud.pending={payload:cloud.snapshot(),workspace:cloud.workspace,version:cloud.version};cloud.revision++;cloud.savedRevision=cloud.revision-1;storageWarning();return;
-    }
+    const changed=cloud.workspace!==data.workspace_id,revoked=cloud.isDeputy&&!data.is_deputy,loaded=data.state||{},cached=readLocal(data.workspace_id),version=Number(data.version)||0,remote=canonicalState(loaded);
+    const pending=!changed&&cloud.dirty||initial&&!cloud.ready&&cached?.dirty;
     if(pending){
-      cloud.workspace=data.workspace_id;cloud.isDeputy=!!data.is_deputy;cloud.access=data.own_access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=false;
-      if(initial&&!cloud.dirty&&cached){state=normalizeState(cached.state);cloud.version=Number(cached.version)||0;cloud.dirty=true;initialize();navTo('home');renderDeputy()}
-      if(initial||!cloud.pending)cloud.enqueue();else cloud.run();return;
+      const local=cloud.dirty?state:canonicalState(cached.state),base=cloud.base||(cached?.base?canonicalState(cached.base):null);
+      if(sameLocalState(local,remote)){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.dirty=false;cloud.savedRevision=cloud.revision;cloud.base=structuredClone(remote);cloud.version=version}
+      else{
+        cloud.workspace=data.workspace_id;cloud.isDeputy=!!data.is_deputy;cloud.access=data.own_access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=false;
+        state=mergeAccountingState(base,remote,local);cloud.base=structuredClone(remote);cloud.version=version;cloud.dirty=true;
+        if(initial){initialize();navTo('home');renderDeputy()}else renderCloudState();
+        if(!cloud.pending&&!cloud.sending)cloud.enqueue(false,true);else if(!cloud.sending)cloud.run();
+        cloudSync.connect();return;
+      }
     }
-    if(initial||changed||revoked||version>cloud.version){
-      state=normalizeState(loaded);state.stores.forEach(store=>{if(store.openingDebt==null)store.openingDebt=Number(store.opening_debt)||0});
-    state.products.forEach((product,index)=>{if(product.order==null)product.order=index});
-    state.stores.forEach((store,index)=>{if(store.order==null)store.order=index});
-    state.reports=state.reports.map(report=>({...report,id:report.id||`${report.storeId}|${report.date}|${report.trip||'Утро'}`,trip:report.trip||'Утро',paymentType:report.paymentType||'cash',paymentStatusDefined:report.paymentStatusDefined??!!report.paymentType,invoiceReceived:!!report.invoiceReceived,locked:report.locked??true}));
-      cloud.version=version;
+    if(initial||changed||revoked||version>cloud.version||!cloud.base){
+      state=remote;cloud.base=structuredClone(remote);cloud.version=version;
       if(initial||changed||revoked){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.revision=0;cloud.savedRevision=0;if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}deliveryDirty=false;selectedStoreId='';$('delivery-screen').classList.add('hidden');$('client-list-screen').classList.remove('hidden');$('delivery-back-top').classList.add('hidden');$('route-trip-selector').classList.add('hidden');document.querySelector('.topbar').classList.remove('clients-active');activeResultDates=[];rangeDraftDates=[];initialize();navTo('home')}
-      else{withPreservedInputs(()=>{initializeStorage();applySettings();renderHome();renderProducts();renderStores();renderClients();renderWarehouse();renderSummary();renderResults();renderGifts();renderInvoices();renderReconciliation();if(selectedStoreId&&!storeById(selectedStoreId)){closeDelivery()}else if(selectedStoreId){renderDelivery()}})}
+      else renderCloudState();
       initializeStorage();translatePage();
       if(loaded.archive||loaded.deliveryArchive||loaded.archivedReports||loaded.archivedDeliveryDrafts)cloud.enqueue();
     }
-    cloud.workspace=data.workspace_id;cloud.isDeputy=!!data.is_deputy;cloud.access=data.own_access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=false;localSaved();
-    renderDeputy();
+    cloud.workspace=data.workspace_id;cloud.isDeputy=!!data.is_deputy;cloud.access=data.own_access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=false;localSaved();renderDeputy();cloudSync.connect();
     if(revoked||data.access_revoked)toast(deputyWords().revoked);
   },
   poll:()=>{
@@ -502,9 +545,9 @@ const cloud={
       const data=await cloud.workspaceData();if(!data||!data.workspace_id)return false;cloud.offline=false;const revoked=cloud.isDeputy&&!data.is_deputy;
       if(revoked){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.revision=0;cloud.savedRevision=0;cloud.dirty=false;cloud.apply(data)}
       else if(cloud.dirty&&!cloud.conflict){
-        if(!cloud.sending&&data.workspace_id===cloud.workspace&&Number(data.version)!==cloud.version){cloud.apply(data);if(cloud.conflict||!cloud.dirty)return !cloud.conflict}
+        if(data.workspace_id===cloud.workspace&&Number(data.version)!==cloud.version){cloud.apply(data);if(cloud.conflict||!cloud.dirty)return !cloud.conflict}
         if(cloud.failed){if(!retryable(cloud.saveError))return false;cloud.failed=false;cloud.saveError=null}
-        if(!cloud.pending&&!cloud.sending)cloud.enqueue(false,true);else if(!cloud.sending)cloud.run();
+        if(!cloud.pending&&!cloud.sending&&cloud.timer===null)cloud.enqueue(false,true);else if(!cloud.sending)cloud.run();
       }
       else if(!cloud.pending&&!deliveryDirty&&cloud.revision===cloud.savedRevision&&!cloud.failed){cloud.apply(data)}
       else{cloud.access=data.own_access||cloud.access;renderDeputy()}
@@ -586,7 +629,7 @@ const cloud={
     cloud.dirty=true;persistLocal(true);
     if(cloud.timer!==null){clearTimeout(cloud.timer);cloud.timer=null}
     if(activeOnly){cloud.timer=setTimeout(()=>{cloud.timer=null;deliveryDirty=false;cloud.enqueue(false,quiet)},150);return}
-    if(cloud.pending){const pending=cloud.pending;cloud.pending={...pending,payload:cloud.snapshot(),quiet:pending.quiet&&quiet}}else cloud.pending={payload:cloud.snapshot(),workspace:cloud.workspace,version:cloud.version,quiet};cloud.revision++;
+    if(cloud.pending){const pending=cloud.pending;cloud.pending={...pending,payload:cloud.snapshot(),quiet:pending.quiet&&quiet}}else cloud.pending={payload:cloud.snapshot(),base:cloud.base?structuredClone(cloud.base):null,workspace:cloud.workspace,version:cloud.version,quiet};cloud.revision++;
     if(cloud.failed){if(!quiet)storageWarning();return}
     if(!navigator.onLine){if(!quiet)cloud.connectionLost(null,true);return}
     cloud.run();
@@ -598,21 +641,39 @@ const cloud={
     cloud.sending=true;
     cloud.queue=cloud.queue.catch(()=>{}).then(async()=>{
       if(pending.workspace!==cloud.workspace)return;
-      try{const result=await cloud.auth('/rest/v1/rpc/save_accounting_state',{method:'POST',body:{payload:pending.payload,expected_version:cloud.version},keepalive:JSON.stringify(pending.payload).length<60000});if(pending.workspace!==cloud.workspace)return;cloud.version=Number(result?.version)||cloud.version;cloud.savedRevision=revision;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.offline=false;if(!cloud.pending&&!cloud.timer&&revision===cloud.revision){localSaved();if(!pending.quiet)showStorageSuccess()}else clearStorageWarning()}
-      catch(error){if(pending.workspace!==cloud.workspace)return;if(isOffline(error)){cloud.connectionLost(error)}else console.error(error);if(error.message==='DEPUTY_ACCESS_REVOKED'){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;await cloud.poll();return}if(error.message==='ACCOUNTING_HISTORY_LOCKED'||error.message==='ACCOUNTING_HISTORY_OWNER_ONLY'){if(!cloud.pending){cloud.pending=pending;cloud.revision=revision}cloud.failed=true;cloud.conflict=false;cloud.saveError=error;if(!pending.quiet)storageWarning();return}if(error.message==='ACCOUNTING_VERSION_CONFLICT'||error.code==='40001'){cloud.conflict=true;cloud.failed=true;cloud.saveError=error;if(!cloud.pending){cloud.pending=pending;cloud.revision=revision}if(!pending.quiet){storageWarning();toast(deputyWords().conflict)}return}if(!cloud.pending){cloud.pending=pending;cloud.revision=revision}cloud.failed=true;cloud.conflict=false;cloud.saveError=error;if(!isOffline(error)&&!pending.quiet){storageWarning();toast(storageWords().failed)}}
+      try{
+        let base=pending.base||cloud.base,lastError=null;
+        for(let attempt=0;attempt<5;attempt++){
+          const data=await cloud.workspaceData();if(!data?.workspace_id)throw new Error('Не удалось загрузить рабочее пространство.');
+          if(data.workspace_id!==pending.workspace)throw new Error('Рабочее пространство изменилось.');
+          const remote=canonicalState(data.state),version=Number(data.version)||0;
+          if(!base)base=structuredClone(remote);
+          const payload=mergeAccountingState(base,remote,pending.payload);
+          cloud.version=version;cloud.base=structuredClone(remote);
+          if(!equalState(state,payload)){state=mergeAccountingState(base,payload,state);renderCloudState()}
+          try{
+            const result=await cloud.auth('/rest/v1/rpc/save_accounting_state',{method:'POST',body:{payload,expected_version:version},keepalive:JSON.stringify(payload).length<60000});
+            if(pending.workspace!==cloud.workspace)return;
+            cloud.version=Number(result?.version)||version;cloud.base=structuredClone(payload);cloud.savedRevision=revision;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.offline=false;
+            if(!cloud.pending&&!cloud.timer&&revision===cloud.revision){localSaved();if(!pending.quiet)showStorageSuccess()}else clearStorageWarning();
+            cloudSync.notify(cloud.version);return;
+          }catch(error){if(error.message!=='ACCOUNTING_VERSION_CONFLICT'&&error.code!=='40001')throw error;lastError=error}
+        }
+        throw lastError;
+      }catch(error){if(pending.workspace!==cloud.workspace)return;if(isOffline(error)){cloud.connectionLost(error)}else console.error(error);if(error.message==='DEPUTY_ACCESS_REVOKED'){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;await cloud.poll();return}if(error.message==='ACCOUNTING_HISTORY_LOCKED'||error.message==='ACCOUNTING_HISTORY_OWNER_ONLY'){if(!cloud.pending){cloud.pending=pending;cloud.revision=revision}cloud.failed=true;cloud.conflict=false;cloud.saveError=error;if(!pending.quiet)storageWarning();return}if(error.message==='ACCOUNTING_VERSION_CONFLICT'||error.code==='40001'){if(!cloud.pending){cloud.pending=pending;cloud.revision=revision}cloud.failed=true;cloud.conflict=false;cloud.saveError=error;return}if(!cloud.pending){cloud.pending=pending;cloud.revision=revision}cloud.failed=true;cloud.conflict=false;cloud.saveError=error;if(!isOffline(error)&&!pending.quiet){storageWarning();toast(storageWords().failed)}}
     }).finally(()=>{cloud.sending=false;if(cloud.pending&&!cloud.failed)cloud.run()});
   },
   retry:()=>{
     if(!cloud.ready)return false;
-    if(cloud.conflict){if(confirm(deputyWords().discard)){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.revision=cloud.savedRevision;cloud.dirty=false;if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}deliveryDirty=false;cloud.workspaceData().then(data=>cloud.apply(data,true)).catch(error=>{console.error(error);cloud.saveError=error;storageWarning()})}return true}
+    if(cloud.conflict){cloud.failed=false;cloud.conflict=false;cloud.saveError=null;if(cloud.pending)cloud.run();else cloud.poll();return true}
     if(cloud.saveError?.message==='ACCOUNTING_HISTORY_LOCKED'||cloud.saveError?.message==='ACCOUNTING_HISTORY_OWNER_ONLY'){if(confirm(deputyWords().discard)){cloud.workspaceData().then(data=>{if(data?.workspace_id===cloud.workspace){cloud.apply(data,true);clearStorageWarning();toast(historyLockWords().denied)}}).catch(error=>{console.error(error);cloud.saveError=error;storageWarning()})}return true}
     if(cloud.failed){cloud.failed=false;cloud.run();return true}
     if(cloud.pending&&!cloud.sending)cloud.run();else if(!cloud.pending)cloud.enqueue();
     return true;
   }
 };
-window.addEventListener('pagehide',()=>{if(cloud.ready&&cloud.pending&&!cloud.sending&&navigator.onLine){const pending=cloud.pending;cloud.auth('/rest/v1/rpc/save_accounting_state',{method:'POST',body:{payload:pending.payload,expected_version:cloud.version},keepalive:true}).catch(error=>console.error(error))}});
-window.addEventListener('online',cloud.reconnected);window.addEventListener('offline',()=>cloud.connectionLost());
+window.addEventListener('pagehide',()=>{if(cloud.ready&&cloud.pending&&!cloud.sending&&navigator.onLine)cloud.run()});
+window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});window.addEventListener('offline',()=>{cloud.connectionLost();cloudSync.close()});
 		const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 		const locale=()=>({ru:'ru-RU',az:'az-AZ',en:'en-US'}[state.settings.language]||'ru-RU');
 		function deliveryHistoryLocked(date){return !!date&&date<today()&&state.settings.deliveryHistoryLocked!==false}
