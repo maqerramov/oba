@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION='1.0.6';
+const APP_VERSION='1.0.7';
 
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
