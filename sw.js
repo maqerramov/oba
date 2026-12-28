@@ -1,7 +1,7 @@
 'use strict';
 
 const APP_VERSION='1.0.9';
-const CACHE_NAME=`hlebny-uchet-app-${APP_VERSION}-v2`;
+const CACHE_NAME=`hlebny-uchet-app-${APP_VERSION}`;
 const appUrl=file=>new URL(file,self.registration.scope);
 
 self.addEventListener('install',event=>{
