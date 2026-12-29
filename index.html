@@ -260,7 +260,7 @@
 		const KEY='hlebny-uchet-v1',STORAGE_VERSION=2;
 		const STORAGE={workspace:(user,workspace)=>`${KEY}:workspace:${user}:${workspace}`,active:user=>`${KEY}:active-workspace:${user}`,version:`${KEY}:version`};
 		// Bump this together with version.json when publishing a new application version.
-		const APP_VERSION='1.0.11';
+		const APP_VERSION='1.0.12';
 		const accountingDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Baku',year:'numeric',month:'2-digit',day:'2-digit'});
 		const today=()=>{const parts=Object.fromEntries(accountingDateFormat.formatToParts(new Date()).map(part=>[part.type,part.value]));return `${parts.year}-${parts.month}-${parts.day}`};
 		const defaults={products:[],stores:[],networkPrices:{},reports:[],loads:[],deliveryDrafts:[],debtTransactions:[],debtEntries:{},gifts:[],monthlySalesArchive:{},receiptMetadata:{},receivedInvoices:{},lastBackupAt:null,trips:['Утро','День','Вечер'],settings:{language:'ru',currency:'AZN',dark:true,monoPrint:false,expeditor:'Terlan',supplier:'Xirdalan zavod coreyi',deliveryHistoryLocked:true}};
@@ -285,6 +285,35 @@
 		function stableValue(value){if(Array.isArray(value))return value.map(stableValue);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,stableValue(value[key])]));return value}
 		function equalState(a,b){return JSON.stringify(stableValue(a))===JSON.stringify(stableValue(b))}
 		function recordKey(field,record){if(!record||typeof record!=='object')return null;if(field==='reports')return record.storeId&&record.date?`${record.storeId}|${record.date}|${record.trip||'Утро'}`:record.id||null;if(field==='deliveryDrafts')return record.key||null;if(field==='loads')return record.date&&record.trip&&record.productId?`${record.date}|${record.trip}|${record.productId}`:record.id||null;if(field==='gifts')return record.storeId&&record.date&&record.trip&&record.productId?`${record.storeId}|${record.date}|${record.trip}|${record.productId}`:record.id||null;if(field==='items')return record.productId||record.id||null;if(field==='priceHistory')return record.date??null;return record.id||null}
+		function deliveryRowId(key,workspace=cloud.workspace){return workspace&&key?`${workspace}|${key}`:null}
+		function deliveryRows(source){
+			const rows=new Map();
+			for(const report of source.reports||[]){const key=recordKey('reports',report);if(key)rows.set(key,{...rows.get(key),report})}
+			for(const draft of source.deliveryDrafts||[]){const key=recordKey('deliveryDrafts',draft);if(key)rows.set(key,{...rows.get(key),draft})}
+			return rows;
+		}
+		function deliveryChanges(base,next,workspace=cloud.workspace){
+			const old=deliveryRows(base||{}),current=deliveryRows(next||{}),changes=[];
+			for(const key of new Set([...old.keys(),...current.keys()])){
+				const before=old.get(key)||{},after=current.get(key)||{};
+				if(equalState(before,after))continue;
+				changes.push({id:deliveryRowId(key,workspace),key,report:after.report||null,draft:after.draft||null});
+			}
+			return changes;
+		}
+		function workspaceWithoutDeliveries(source){
+			const result={...source,reports:[],deliveryDrafts:[]};
+			for(const key of ['archive','deliveryArchive','archivedReports','archivedDeliveryDrafts'])delete result[key];
+			return result;
+		}
+		function hydrateDeliveryRows(source,rows){
+			const result={...source,reports:[],deliveryDrafts:[]};
+			for(const row of rows||[]){
+				if(row.report)result.reports.push(row.report);
+				if(row.draft)result.deliveryDrafts.push(row.draft);
+			}
+			return result;
+		}
 		function mergeState(base,remote,local,field=''){
 			if(equalState(local,base))return remote;if(equalState(remote,base)||equalState(local,remote))return local;
 			if(local===undefined)return equalState(remote,base)?undefined:remote;if(remote===undefined)return equalState(local,base)?undefined:local;
@@ -485,7 +514,7 @@ const cloud={
    request:async(path,options={})=>{
     if(!/^sb_publishable_[A-Za-z0-9_-]+$/.test(SUPABASE_PUBLISHABLE_KEY)||SUPABASE_PUBLISHABLE_KEY==='sb_publishable_...')throw new Error('Укажите полный publishable key в начале блока Supabase.');
     const headers={apikey:SUPABASE_PUBLISHABLE_KEY,...(options.body?{'Content-Type':'application/json'}:{}),...(options.headers||{})};
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),path.includes('save_accounting_state')?15000:8000);let response;
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),path.includes('save_accounting_')?15000:8000);let response;
     try{response=await fetch(`${SUPABASE_URL}${path}`,{method:options.method||'GET',headers,signal:controller.signal,...(options.body?{body:JSON.stringify(options.body)}:{}),...(options.keepalive?{keepalive:true}:{})})}finally{clearTimeout(timer)}
     const text=await response.text();let data=null;if(text){try{data=JSON.parse(text)}catch{throw new Error(`Некорректный ответ Supabase (${response.status})`)}}
     if(!response.ok){const message=data?.msg||data?.message||data?.error_description||data?.error;const error=new Error(typeof message==='string'&&message?message:`Supabase: ${response.status}`);error.status=response.status;error.code=data?.code;throw error}
@@ -547,7 +576,20 @@ const cloud={
     $('cloud-login').classList.add('hidden');document.querySelector('.app').classList.remove('hidden');$('cloud-logout').classList.remove('hidden');
     $('cloud-login-status').textContent='';$('cloud-email').value='';$('cloud-password').value='';
   },
-  workspaceData:()=>cloud.auth('/rest/v1/rpc/accounting_workspace',{method:'POST',body:{}}),
+  workspaceData:async()=>{
+    const data=await cloud.auth('/rest/v1/rpc/accounting_workspace',{method:'POST',body:{}});
+    if(!data?.workspace_id)return data;
+    let rows;
+    try{rows=await cloud.auth('/rest/v1/rpc/accounting_delivery_rows',{method:'POST',body:{}})}
+    catch(error){if(error.code==='PGRST202'||error.code==='42883')return data;throw error}
+    if(!Array.isArray(rows))throw new Error('Некорректный ответ Supabase: поставки');
+    return {...data,state:hydrateDeliveryRows(data.state||{},rows)};
+  },
+  saveRows:(base,payload,version,keepalive=false)=>{
+    const changes=deliveryChanges(base,payload),nonDelivery=workspaceWithoutDeliveries(payload),previous=base?workspaceWithoutDeliveries(base):null;
+    const body={payload:previous&&equalState(previous,nonDelivery)?null:nonDelivery,changes,expected_version:version};
+    return cloud.auth('/rest/v1/rpc/save_accounting_rows',{method:'POST',body,keepalive:keepalive&&JSON.stringify(body).length<60000});
+  },
   apply:(data,initial=false)=>{
     const changed=cloud.workspace!==data.workspace_id,displayed=cloud.ready&&!changed,revoked=cloud.isDeputy&&!data.is_deputy,loaded=data.state||{},cached=readLocal(data.workspace_id),version=Number(data.version)||0,remote=canonicalState(loaded);
     const pending=!changed&&cloud.dirty||initial&&!cloud.ready&&cached?.dirty;
@@ -689,9 +731,10 @@ const cloud={
     if(cloud.sending){if(cloud.pending)cloud.autosaveDue=true;return}
     cloud.clearAutosave();cloud.run();
   },
-  saved:(pending,revision,payload,version)=>{
+  saved:(pending,revision,payload,version,deliveryRevision)=>{
     if(pending.workspace!==cloud.workspace||revision<cloud.savedRevision||version<cloud.version)return;
     cloud.version=version;cloud.base=structuredClone(payload);cloud.savedRevision=revision;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.offline=false;
+    if(deliveryRevision){cloud.base.deliveryRevision=deliveryRevision;if(state.deliveryRevision===payload.deliveryRevision)state.deliveryRevision=deliveryRevision}
     if(!cloud.pending&&revision===cloud.revision&&!deliveryDirty){localSaved();cloud.clearAutosave();if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}if(!pending.quiet)showStorageSuccess();setTimeout(()=>{if(cloud.ready&&!cloud.dirty&&!cloud.pending&&cloud.revision===revision)cloud.poll()},0)}else{clearStorageWarning();if(cloud.dirty)try{persistLocal(true)}catch{}}
     cloudSync.notify(cloud.version);
   },
@@ -712,8 +755,8 @@ const cloud={
     const inflight=!cloud.pending&&!cloud.saving?cloud.inflight:null;
     if(!navigator.onLine||cloud.failed&&!retryable(cloud.saveError)||!cloud.pending&&!inflight)return;
     const pending=cloud.pending||inflight.pending,revision=cloud.pending?cloud.revision:inflight.revision;cloud.pending=null;cloud.clearAutosave();cloud.exiting=true;cloud.saving=true;cloud.exitGeneration++;let retryConflict=false;
-    const request=cloud.auth('/rest/v1/rpc/save_accounting_state',{method:'POST',body:{payload:pending.payload,expected_version:cloud.version},keepalive:JSON.stringify(pending.payload).length<60000})
-      .then(result=>cloud.saved(pending,revision,pending.payload,Number(result?.version)||cloud.version))
+    const request=cloud.saveRows(pending.base||cloud.base,pending.payload,cloud.version,true)
+      .then(result=>cloud.saved(pending,revision,pending.payload,Number(result?.version)||cloud.version,result?.delivery_revision))
       .catch(async error=>{await cloud.saveFailed(pending,revision,error);if((error.message==='ACCOUNTING_VERSION_CONFLICT'||error.code==='40001')&&navigator.onLine){retryConflict=true;cloud.failed=false;cloud.saveError=null;cloud.autosaveDue=true}})
       .finally(()=>{cloud.exiting=false;cloud.saving=false;if(retryConflict){if(cloud.sending)cloud.autosaveDue=true;else cloud.run()}else if(cloud.autosaveDue&&cloud.pending&&!cloud.failed){cloud.autosaveDue=false;cloud.exit()}});
     cloud.queue=cloud.queue.catch(()=>{}).then(()=>request);
@@ -742,9 +785,9 @@ const cloud={
           try{
             if(cloud.exitGeneration!==exitGeneration)return;
             cloud.saving=true;
-            const result=await cloud.auth('/rest/v1/rpc/save_accounting_state',{method:'POST',body:{payload,expected_version:version},keepalive:JSON.stringify(payload).length<60000});
+            const result=await cloud.saveRows(remote,payload,version,true);
             if(pending.workspace!==cloud.workspace)return;
-            cloud.saved(pending,revision,payload,Number(result?.version)||version);return;
+            cloud.saved(pending,revision,payload,Number(result?.version)||version,result?.delivery_revision);return;
           }catch(error){if(error.message!=='ACCOUNTING_VERSION_CONFLICT'&&error.code!=='40001')throw error;lastError=error}
           finally{cloud.saving=false}
         }
