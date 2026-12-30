@@ -155,6 +155,8 @@
 		#results-loads [data-result-balance]{font-size:18px;font-weight:900}
 		#delivery-back-top{flex:none}
 		#delivery-back-top:disabled{opacity:.5;cursor:default}
+		#delivery-screen .sticky-actions .payment-selected,#delivery-screen .sticky-actions .payment-unselected{filter:none}
+		#delivery-screen .sticky-actions .payment-unselected{background:#6b7280;border-color:#6b7280;color:#fff}
 	</style>
 </head>
 <body>
@@ -209,7 +211,7 @@
 						<div id="delivery-load-notice" class="client-load-notice hidden" role="status"><span id="delivery-load-notice-text"></span><button id="delivery-go-warehouse" class="btn btn-blue" type="button"></button></div>
 						<div id="delivery-history-notice" class="history-lock-notice hidden" role="status"></div>
 						<div class="panel"><div class="panel-body"><div id="delivery-products" class="item-grid"></div><div class="delivery-totals"></div></div></div>
-						<div class="sticky-pay"><div class="sticky-stats"><div class="sticky-stat"><small>Сумма за рейс</small><strong id="route-sum">0,00</strong></div><div class="sticky-stat"><small>Сумма за день</small><strong id="client-day-sum">0,00</strong></div></div><div class="sticky-actions"><button class="btn btn-green" id="pay-cash">В наличные</button><button class="btn btn-red" id="pay-debt">В долг</button><button class="btn btn-gray" id="undo-payment">Отмена</button></div></div></div>
+						<div class="sticky-pay"><div class="sticky-stats"><div class="sticky-stat"><small>Сумма за рейс</small><strong id="route-sum">0,00</strong></div><div class="sticky-stat"><small>Сумма за день</small><strong id="client-day-sum">0,00</strong></div></div><div class="sticky-actions"><button class="btn btn-green" id="pay-cash" type="button" aria-pressed="false">В наличные</button><button class="btn btn-red" id="pay-debt" type="button" aria-pressed="false">В долг</button><button class="btn btn-gray" id="undo-payment">Отмена</button></div></div></div>
 				</section>
 				<section class="page" id="view-products">
 					<div class="page-head"><div><div class="eyebrow">Каталог</div><h1 data-i18n="page_products">Продукты</h1><p>Меняйте порядок перетаскиванием маркера</p></div></div>
@@ -260,7 +262,7 @@
 		const KEY='hlebny-uchet-v1',STORAGE_VERSION=2;
 		const STORAGE={workspace:(user,workspace)=>`${KEY}:workspace:${user}:${workspace}`,active:user=>`${KEY}:active-workspace:${user}`,version:`${KEY}:version`};
 		// Bump this together with version.json when publishing a new application version.
-		const APP_VERSION='1.0.12';
+		const APP_VERSION='1.0.13';
 		const accountingDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Baku',year:'numeric',month:'2-digit',day:'2-digit'});
 		const today=()=>{const parts=Object.fromEntries(accountingDateFormat.formatToParts(new Date()).map(part=>[part.type,part.value]));return `${parts.year}-${parts.month}-${parts.day}`};
 		const defaults={products:[],stores:[],networkPrices:{},reports:[],loads:[],deliveryDrafts:[],debtTransactions:[],debtEntries:{},gifts:[],monthlySalesArchive:{},receiptMetadata:{},receivedInvoices:{},lastBackupAt:null,trips:['Утро','День','Вечер'],settings:{language:'ru',currency:'AZN',dark:true,monoPrint:false,expeditor:'Terlan',supplier:'Xirdalan zavod coreyi',deliveryHistoryLocked:true}};
@@ -273,8 +275,23 @@
 		function sessionUser(session){if(session?.user?.id)return session.user.id;try{const token=session?.access_token?.split('.')[1];if(!token)return null;const encoded=token.replace(/-/g,'+').replace(/_/g,'/'),payload=JSON.parse(atob(encoded.padEnd(Math.ceil(encoded.length/4)*4,'=')));return payload.sub||null}catch{return null}}
 		function localUser(){return cloud.userId||sessionUser(cloud.session)}
 		function readLocal(workspace){const user=localUser();if(!user)return null;const id=workspace||readStorage(STORAGE.active(user));if(!id)return null;const cached=readStorage(STORAGE.workspace(user,id));return cached?.workspace===id&&cached.state&&typeof cached.state==='object'?cached:null}
-		function persistLocal(dirty=false){const user=localUser(),workspace=cloud.workspace;if(!user||!workspace)return;const cached={workspace,user,version:cloud.version,dirty,isDeputy:cloud.isDeputy,access:cloud.access,state:structuredClone(state),base:cloud.base?structuredClone(cloud.base):null};writeStorage(STORAGE.workspace(user,workspace),cached);writeStorage(STORAGE.active(user),workspace)}
-		function clearLocal(workspace=cloud.workspace){const user=localUser();if(!user||!workspace)return;try{localStorage.removeItem(STORAGE.workspace(user,workspace));const active=STORAGE.active(user);if(localStorage.getItem(active)===JSON.stringify(workspace))localStorage.removeItem(active)}catch(error){console.error(error);toast(storageWords().cleanup)}}
+		function localRetentionCutoff(date=today()){const value=new Date(`${date}T12:00:00Z`);value.setUTCDate(value.getUTCDate()-6);return value.toISOString().slice(0,10)}
+		function pruneLocalHistory(source,cutoff=localRetentionCutoff()){
+			if(!source||typeof source!=='object')return source;
+			const result={...source},keep=record=>{if(!record||typeof record!=='object')return true;const date=recordDate(record);return !/^\d{4}-\d{2}-\d{2}$/.test(date)||date>=cutoff};
+			for(const field of ['reports','deliveryDrafts','archivedReports','archivedDeliveryDrafts'])if(Array.isArray(source[field]))result[field]=source[field].filter(keep);
+			for(const field of ['archive','deliveryArchive'])if(source[field]&&typeof source[field]==='object'){
+				const archive={...source[field]};for(const kind of ['reports','deliveryDrafts','drafts'])if(Array.isArray(archive[kind]))archive[kind]=archive[kind].filter(keep);result[field]=archive;
+			}
+			return result;
+		}
+		function persistLocal(dirty=false){
+			const user=localUser(),workspace=cloud.workspace;if(!user||!workspace)return;
+			const prune=!dirty&&cloud.rowsConfirmed&&!cloud.localRetentionBlocked&&!cloud.offline&&!cloud.dirty&&!cloud.pending&&!cloud.sending&&!deliveryDirty;
+			const cached={workspace,user,version:cloud.version,dirty,isDeputy:cloud.isDeputy,access:cloud.access,state:prune?pruneLocalHistory(state):structuredClone(state),base:cloud.base?(prune?pruneLocalHistory(cloud.base):structuredClone(cloud.base)):null};
+			writeStorage(STORAGE.workspace(user,workspace),cached);writeStorage(STORAGE.active(user),workspace);
+		}
+		function pruneLocal(workspace=cloud.workspace){if(!workspace||!cloud.rowsConfirmed||cloud.localRetentionBlocked||cloud.dirty||cloud.pending||cloud.sending||deliveryDirty)return;try{persistLocal(false)}catch(error){console.error(error);toast(storageWords().cleanup)}}
 		function localSaved(){if(cloud.pending||deliveryDirty)return;cloud.dirty=false;try{persistLocal(false)}catch(error){console.error(error)}}
 		function isOffline(error){return !!error&&(!navigator.onLine||!error.status&&(!error.code||error.code==='NETWORK_ERROR')&&(!error.message||error instanceof TypeError||/failed to fetch|network|load failed|offline|timeout|aborted/i.test(error.message)))}
 		function retryable(error){return !error||isOffline(error)||error.message==='ACCOUNTING_VERSION_CONFLICT'||error.code==='40001'||error.status===408||error.status===429||error.status>=500}
@@ -285,6 +302,33 @@
 		function stableValue(value){if(Array.isArray(value))return value.map(stableValue);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,stableValue(value[key])]));return value}
 		function equalState(a,b){return JSON.stringify(stableValue(a))===JSON.stringify(stableValue(b))}
 		function recordKey(field,record){if(!record||typeof record!=='object')return null;if(field==='reports')return record.storeId&&record.date?`${record.storeId}|${record.date}|${record.trip||'Утро'}`:record.id||null;if(field==='deliveryDrafts')return record.key||null;if(field==='loads')return record.date&&record.trip&&record.productId?`${record.date}|${record.trip}|${record.productId}`:record.id||null;if(field==='gifts')return record.storeId&&record.date&&record.trip&&record.productId?`${record.storeId}|${record.date}|${record.trip}|${record.productId}`:record.id||null;if(field==='items')return record.productId||record.id||null;if(field==='priceHistory')return record.date??null;return record.id||null}
+		function reportDebtAmount(report){
+			if(!['cash','debt'].includes(report.paymentType||'cash'))return 0;
+			return report.debtAmount==null?(report.paymentType==='debt'?reportTotal(report):0):Number(report.debtAmount)||0;
+		}
+		function debtLedgerFor(source){
+			const entries={...(source.debtEntries||{})};
+			for(const report of source.reports||[]){
+				if(!report.storeId||!report.date)continue;
+				const key=report.id||historyKey(report,'reports'),alias=historyKey(report,'reports'),amount=reportDebtAmount(report);
+				if(amount&&!Object.hasOwn(entries,key)&&!Object.hasOwn(entries,alias))entries[key]={storeId:report.storeId,date:report.date,amount};
+			}
+			return entries;
+		}
+		function mergeCachedDebt(remote,cached,rawRemote){
+			if(!cached?.state)return remote;
+			const local=cached.state,result={...remote},entries={...(remote.debtEntries||{})},reports=new Map();
+			for(const report of remote.reports||[]){reports.set(historyKey(report,'reports'),report);if(report.id)reports.set(report.id,report)}
+			for(const [key,value] of Object.entries(debtLedgerFor(local)))if(value&&typeof value==='object'&&!Object.hasOwn(entries,key)){const report=reports.get(key);if(!report||reportDebtAmount(report)>0)entries[key]=value}
+			result.debtEntries=entries;
+			const transactions=[...(remote.debtTransactions||[])],keys=new Set(transactions.map(action=>action.id||JSON.stringify(action)));
+			for(const action of local.debtTransactions||[]){const key=action.id||JSON.stringify(action);if(!keys.has(key)){transactions.push(action);keys.add(key)}}
+			result.debtTransactions=transactions;
+			const rawStores=new Map((rawRemote?.stores||[]).map(store=>[store.id,store])),localStores=new Map((local.stores||[]).map(store=>[store.id,store]));
+			result.stores=(remote.stores||[]).map(store=>{const raw=rawStores.get(store.id),old=localStores.get(store.id);return old&&raw&&raw.openingDebt==null&&raw.opening_debt==null&&old.openingDebt!=null?{...store,openingDebt:old.openingDebt}:store});
+			return result;
+		}
+		function sameDebtData(left,right){return equalState(left?.debtEntries||{},right?.debtEntries||{})&&equalState(left?.debtTransactions||[],right?.debtTransactions||[])&&equalState((left?.stores||[]).map(store=>[store.id,store.openingDebt]),(right?.stores||[]).map(store=>[store.id,store.openingDebt]))}
 		function deliveryRowId(key,workspace=cloud.workspace){return workspace&&key?`${workspace}|${key}`:null}
 		function deliveryRows(source){
 			const rows=new Map();
@@ -333,7 +377,7 @@
 			const merged=old?mergeState(old,normalized,mine):mergeState({},normalized,mine);
 			if(!old){for(const field of ['reports','deliveryDrafts','loads','products','stores','gifts','debtTransactions']){const keys=new Set((mine[field]||[]).map(item=>recordKey(field,item)));merged[field]=[...(mine[field]||[]),...(normalized[field]||[]).filter(item=>!keys.has(recordKey(field,item)))]}}
 			merged.debtEntries={...(normalized.debtEntries||{}),...(merged.debtEntries||{})};
-			for(const report of merged.reports||[]){const key=report.id||`${report.storeId}|${report.date}|${report.trip||'Утро'}`,alias=`${report.storeId}|${report.date}|${report.trip||'Утро'}`,amount=report.paymentType==='debt'||report.paymentType==='cash'?(report.debtAmount==null?(report.paymentType==='debt'?(report.items?reportTotal(report):Number(report.archivedTotal??report.archiveDisplayTotal)||0):0):Number(report.debtAmount)||0):0;if(amount)merged.debtEntries[key]={storeId:report.storeId,date:report.date,amount};else{delete merged.debtEntries[key];delete merged.debtEntries[alias]}}
+			merged.debtEntries=debtLedgerFor(merged);
 			return merged;
 		}
 		function renderCloudState(){
@@ -509,7 +553,7 @@
    and before the remaining application code. No external script or library is required. */
 const SUPABASE_URL='https://qyjimdveoghgjmxetilw.supabase.co';const SUPABASE_PUBLISHABLE_KEY='sb_publishable_sQzWhG1BPEr3qvb_PfWW4g_nDzX9VM-';
 const cloud={
-  session:null, userId:null, workspace:null, version:0, base:null, isDeputy:false, access:{enabled:false,has_code:false}, ready:false, queue:Promise.resolve(), pending:null, inflight:null, revision:0, savedRevision:0, failed:false, conflict:false, saveError:null, timer:null, autosaveTimer:null, autosaveDue:false, started:false, polling:null, sending:false, saving:false, exiting:false, exitGeneration:0, renderPending:false, dirty:false, offline:false, authMode:'login', signupEmail:'',
+  session:null, userId:null, workspace:null, version:0, base:null, isDeputy:false, access:{enabled:false,has_code:false}, ready:false, rowsConfirmed:false, localRetentionBlocked:false, queue:Promise.resolve(), pending:null, inflight:null, revision:0, savedRevision:0, failed:false, conflict:false, saveError:null, timer:null, autosaveTimer:null, autosaveDue:false, started:false, polling:null, sending:false, saving:false, exiting:false, exitGeneration:0, renderPending:false, dirty:false, offline:false, authMode:'login', signupEmail:'',
   key:'hlebny-supabase-auth-v1',
    request:async(path,options={})=>{
     if(!/^sb_publishable_[A-Za-z0-9_-]+$/.test(SUPABASE_PUBLISHABLE_KEY)||SUPABASE_PUBLISHABLE_KEY==='sb_publishable_...')throw new Error('Укажите полный publishable key в начале блока Supabase.');
@@ -528,7 +572,7 @@ const cloud={
   remember:session=>{cloud.session=session;try{if(session)localStorage.setItem(cloud.key,JSON.stringify(session));else localStorage.removeItem(cloud.key)}catch(error){console.error(error);toast('Не удалось сохранить вход на устройстве.')}try{if(session)sessionStorage.setItem(cloud.key,JSON.stringify(session));else sessionStorage.removeItem(cloud.key)}catch(error){console.error(error)}},
   refresh:async()=>{try{const session=await cloud.request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:cloud.session.refresh_token}});cloud.remember(session)}catch(error){if(!isOffline(error)){cloud.remember(null);cloud.lock()}throw error}},
   lock:()=>{
-    cloud.ready=false;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.pending=null;cloud.revision=0;cloud.savedRevision=0;cloud.userId=null;cloud.workspace=null;cloud.version=0;cloud.base=null;cloud.isDeputy=false;cloud.access={enabled:false,has_code:false};cloud.dirty=false;cloud.offline=false;cloud.renderPending=false;cloudSync.close();
+    cloud.ready=false;cloud.rowsConfirmed=false;cloud.localRetentionBlocked=false;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.pending=null;cloud.revision=0;cloud.savedRevision=0;cloud.userId=null;cloud.workspace=null;cloud.version=0;cloud.base=null;cloud.isDeputy=false;cloud.access={enabled:false,has_code:false};cloud.dirty=false;cloud.offline=false;cloud.renderPending=false;cloudSync.close();
     if(cloud.timer!==null){clearTimeout(cloud.timer);cloud.timer=null}
     if(cloud.autosaveTimer!==null){clearTimeout(cloud.autosaveTimer);cloud.autosaveTimer=null}cloud.autosaveDue=false;
     if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}deliveryDirty=false;
@@ -581,9 +625,10 @@ const cloud={
     if(!data?.workspace_id)return data;
     let rows;
     try{rows=await cloud.auth('/rest/v1/rpc/accounting_delivery_rows',{method:'POST',body:{}})}
-    catch(error){if(error.code==='PGRST202'||error.code==='42883')return data;throw error}
+    catch(error){if(error.code==='PGRST202'||error.code==='42883')return {...data,rowsConfirmed:false};throw error}
     if(!Array.isArray(rows))throw new Error('Некорректный ответ Supabase: поставки');
-    return {...data,state:hydrateDeliveryRows(data.state||{},rows)};
+    if(!rows.length&&(data.state?.reports?.length||data.state?.deliveryDrafts?.length))return {...data,rowsConfirmed:false};
+    return {...data,rowsConfirmed:true,state:hydrateDeliveryRows(data.state||{},rows)};
   },
   saveRows:(base,payload,version,keepalive=false)=>{
     const changes=deliveryChanges(base,payload),nonDelivery=workspaceWithoutDeliveries(payload),previous=base?workspaceWithoutDeliveries(base):null;
@@ -592,6 +637,8 @@ const cloud={
   },
   apply:(data,initial=false)=>{
     const changed=cloud.workspace!==data.workspace_id,displayed=cloud.ready&&!changed,revoked=cloud.isDeputy&&!data.is_deputy,loaded=data.state||{},cached=readLocal(data.workspace_id),version=Number(data.version)||0,remote=canonicalState(loaded);
+    if(data.rowsConfirmed!==undefined)cloud.rowsConfirmed=data.rowsConfirmed;else if(changed)cloud.rowsConfirmed=false;
+    const remoteDebtMissing=!equalState(remote.debtEntries||{},debtLedgerFor(remote));
     const pending=!changed&&cloud.dirty||initial&&!cloud.ready&&cached?.dirty;
     if(pending){
       const local=cloud.dirty?state:canonicalState(cached.state),base=cloud.base||(cached?.base?canonicalState(cached.base):null);
@@ -615,7 +662,27 @@ const cloud={
       if(loaded.archive||loaded.deliveryArchive||loaded.archivedReports||loaded.archivedDeliveryDrafts)cloud.enqueue(false,true);
     }
     cloud.workspace=data.workspace_id;cloud.isDeputy=!!data.is_deputy;cloud.access=data.own_access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=false;
-    if(Object.hasOwn(data,'state')&&(data.state===null||typeof data.state==='object'&&!Array.isArray(data.state))&&version>=cloud.version&&!cloud.dirty&&!cloud.pending&&!cloud.sending&&!deliveryDirty)clearLocal();
+    let debtNeedsSync=remoteDebtMissing,localDataConflict=false;
+    if(cloud.rowsConfirmed){
+      const before=state;
+      if(cached?.state&&!cached.dirty){
+        if((initial||changed)&&(!cached.version||Number(cached.version)===version))state=mergeCachedDebt(state,cached,loaded);
+        else if(Number(cached.version)<version){
+          const cachedDebt=mergeCachedDebt(state,cached,loaded);
+          const stores=new Set((state.stores||[]).map(store=>store.id)),products=new Set((state.products||[]).map(product=>product.id));
+          if(!sameDebtData(cachedDebt,state)||(cached.state.stores||[]).some(store=>!stores.has(store.id))||(cached.state.products||[]).some(product=>!products.has(product.id)))localDataConflict=true;
+        }
+      }
+      cloud.localRetentionBlocked=localDataConflict;
+      const entries=debtLedgerFor(state);
+      if(!equalState(entries,state.debtEntries||{}))state={...state,debtEntries:entries};
+      if(!sameDebtData(before,state))debtNeedsSync=true;
+      if(debtNeedsSync){
+        if(cloud.pending){if(!sameDebtData(cloud.pending.payload,state))cloud.pending={...cloud.pending,payload:cloud.snapshot()}}
+        else if(!cloud.sending||!sameDebtData(cloud.inflight?.pending.payload,state))cloud.enqueue(false,true);
+      }
+    }
+    if(data.rowsConfirmed===true&&Object.hasOwn(data,'state')&&(data.state===null||typeof data.state==='object'&&!Array.isArray(data.state))&&version>=cloud.version&&!cloud.dirty&&!cloud.pending&&!cloud.sending&&!deliveryDirty&&!debtNeedsSync&&!localDataConflict)pruneLocal();
     renderDeputy();cloudSync.connect();
     if(revoked||data.access_revoked)toast(deputyWords().revoked);
   },
@@ -894,7 +961,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		function renderBackupWarning(){const value=readLastBackup(),time=Date.parse(value||''),stale=!Number.isFinite(time)||Date.now()-time>7*24*60*60*1000,language=state.settings.language||'ru',words={ru:{never:'Сделайте резервную копию, последняя была: никогда.',last:'Сделайте резервную копию, последняя была:'},az:{never:'Ehtiyat nüsxə yaradın, sonuncusu: heç vaxt.',last:'Ehtiyat nüsxə yaradın, sonuncusu:'},en:{never:'Make a backup; the last backup was: never.',last:'Make a backup; the last backup was:'}}[language];document.querySelectorAll('[data-backup-warning]').forEach(el=>{el.classList.toggle('hidden',!stale);el.textContent=stale?(Number.isFinite(time)?`${words.last} ${new Intl.DateTimeFormat(locale(),{dateStyle:'medium',timeStyle:'short'}).format(new Date(time))}.`:words.never):''})}
 		function seedLegacyDebts(reports){for(const report of reports){if(report.storeId&&report.date&&['cash','debt'].includes(report.paymentType||'cash')){const amount=report.debtAmount==null?(report.paymentType==='debt'?reportTotal(report):0):Number(report.debtAmount)||0;if(amount)state.debtEntries[report.id||`${report.storeId}|${report.date}|${report.trip||'Утро'}`]={storeId:report.storeId,date:report.date,amount}}}}
 		function setReportDebt(report){const key=report.id||`${report.storeId}|${report.date}|${report.trip}`,amount=report.paymentType==='debt'||report.paymentType==='cash'?(report.debtAmount==null?(report.paymentType==='debt'?(report.items?reportTotal(report):Number(report.archivedTotal??report.archiveDisplayTotal)||0):0):Number(report.debtAmount)||0):0;if(amount)state.debtEntries[key]={storeId:report.storeId,date:report.date,amount};else delete state.debtEntries[key]}
-		function reconcileReportDebts(){for(const report of state.reports)setReportDebt(report)}
+		function reconcileReportDebts(){state.debtEntries=debtLedgerFor(state)}
 		function allReports(){return state.reports}
 		function allDrafts(){return state.deliveryDrafts}
 		function draftsFor(date){return recordsForDate(date,'deliveryDrafts')}
@@ -1130,7 +1197,10 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 			const productsGrid=$('delivery-products');productsGrid.classList.remove('route-morning','route-day','route-evening');productsGrid.classList.add(`route-${deliveryTrip==='Утро'?'morning':deliveryTrip==='День'?'day':'evening'}`);
 			$('delivery-invoice-count').textContent=unreceivedInvoices(store.id).length;
 			$('delivery-products').innerHTML=summaryOnly?`<div class="empty">${safe(({ru:'Для этой поставки ранее была сохранена только сумма. Данные по продуктам и возвратам отсутствуют.',az:'Bu tədarük üçün əvvəl yalnız məbləğ saxlanılıb. Məhsul və qaytarma məlumatları yoxdur.',en:'Only the total was previously saved for this delivery. Product and return details are unavailable.'})[state.settings.language]||'Для этой поставки ранее была сохранена только сумма. Данные по продуктам и возвратам отсутствуют.')}</div>`:products.length?products.map(p=>{const item=saved.get(p.id),disabled=locked||!canEdit?'disabled':'',truckStock=warehouseProductStats(p.id,date,deliveryTrip).remaining;return `<div class="item-card"><div class="item-card-head" title="${safe(p.name)}">${safe(p.name)}</div><div class="item-card-price">${money(item?.price!=null?deliveryItemPrice(store,p,date,item.price):p.price!=null?deliveryItemPrice(store,p,date,p.price):0)}<br><strong class="stock-balance ${stockClass(truckStock)}" data-truck-stock="${safe(p.id)}">${truckStock}</strong></div><label>Поставка, шт.</label><input type="number" inputmode="numeric" min="0" step="1" value="${Number(item?.issued)||''}" data-issued="${safe(p.id)}" data-delivery-store="${safe(store.id)}" data-delivery-date="${safe(date)}" data-delivery-trip="${safe(deliveryTrip)}" ${disabled}><label>Возврат, шт.</label><input type="number" inputmode="numeric" min="0" step="1" value="${Number(item?.returned)||''}" data-returned="${safe(p.id)}" data-delivery-store="${safe(store.id)}" data-delivery-date="${safe(date)}" data-delivery-trip="${safe(deliveryTrip)}" ${disabled}></div>`}).join(''):'<div class="empty">Сначала добавьте продукты</div>';
-			document.querySelectorAll('#delivery-products [data-issued],#delivery-products [data-returned]').forEach(input=>{const update=()=>{if(!deliveryInputMatches(input,store.id,date,trip)||!deliveryInputMatches(input)||denyHistory(date))return;input.dataset.savedValue=input.value;saveDeliveryDraft();refreshDeliveryTruckStock(input.dataset.issued||input.dataset.returned);calcDelivery();renderSummary();renderClients();renderResults();renderReconciliation()};input.dataset.savedValue=input.value;input.oninput=update;input.onchange=()=>{if(input.value!==input.dataset.savedValue)update()}});['pay-cash','pay-debt','undo-payment'].forEach(id=>{$(id).disabled=historyLocked||(id==='undo-payment'?!locked:locked||summaryOnly||!canEdit||!products.length);$(id).style.opacity=$(id).disabled?'.55':'1'});calcDelivery();document.querySelectorAll('#route-trip-selector [data-trip]').forEach(b=>{const active=b.dataset.trip===deliveryTrip;b.classList.toggle('active',active);b.classList.toggle('route-locked',!routeCanOpen(date,b.dataset.trip));b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-describedby',!routeCanOpen(date,b.dataset.trip)?'delivery-load-notice-text':'')});
+			document.querySelectorAll('#delivery-products [data-issued],#delivery-products [data-returned]').forEach(input=>{const update=()=>{if(!deliveryInputMatches(input,store.id,date,trip)||!deliveryInputMatches(input)||denyHistory(date))return;input.dataset.savedValue=input.value;saveDeliveryDraft();refreshDeliveryTruckStock(input.dataset.issued||input.dataset.returned);calcDelivery();renderSummary();renderClients();renderResults();renderReconciliation()};input.dataset.savedValue=input.value;input.oninput=update;input.onchange=()=>{if(input.value!==input.dataset.savedValue)update()}});
+			const paymentType=reportsFor(date,store.id).find(item=>item.locked&&item.paymentStatusDefined!==false&&['cash','debt'].includes(item.paymentType))?.paymentType;
+			['pay-cash','pay-debt','undo-payment'].forEach(id=>{const button=$(id),type=id==='pay-cash'?'cash':id==='pay-debt'?'debt':null;button.disabled=historyLocked||(id==='undo-payment'?!locked:locked||summaryOnly||!canEdit||!products.length);button.style.opacity=button.disabled&&(!type||!paymentType)?'.55':'1';if(type){button.classList.toggle('payment-selected',paymentType===type);button.classList.toggle('payment-unselected',!!paymentType&&paymentType!==type);button.setAttribute('aria-pressed',String(paymentType===type))}});
+			calcDelivery();document.querySelectorAll('#route-trip-selector [data-trip]').forEach(b=>{const active=b.dataset.trip===deliveryTrip;b.classList.toggle('active',active);b.classList.toggle('route-locked',!routeCanOpen(date,b.dataset.trip));b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-describedby',!routeCanOpen(date,b.dataset.trip)?'delivery-load-notice-text':'')});
 		}
 		function readDeliveryItems(){const store=storeById(selectedStoreId),date=$('delivery-date').value||today(),report=matchingReport(),draft=state.deliveryDrafts.find(entry=>entry.key===deliveryDraftKey(store?.id,date,deliveryTrip)),saved=new Map((draft?.items||[]).map(item=>[item.productId,item]));for(const item of report?.items||[])if(!saved.has(item.productId))saved.set(item.productId,item);return deliveryProducts(report,draft).map(p=>{const previous=saved.get(p.id),old=report?.items?.find(item=>item.productId===p.id),issued=$('delivery-products').querySelector(`[data-issued="${p.id}"]`),returned=$('delivery-products').querySelector(`[data-returned="${p.id}"]`);return {productId:p.id,productName:p.name,price:deliveryItemPrice(store,p,date,old?.price??previous?.price),separate:old?.separate??previous?.separate??!!p.separate,issued:Number(deliveryInputMatches(issued,store?.id,date,deliveryTrip)?issued.value:previous?.issued)||0,returned:Number(deliveryInputMatches(returned,store?.id,date,deliveryTrip)?returned.value:previous?.returned)||0}})}
 		function snapshotDeliveryItems(items,report){if(!report)return items;const previous=new Map((report.items||[]).map(item=>[item.productId,item]));return items.map(item=>{const old=previous.get(item.productId),product=state.products.find(product=>product.id===item.productId);return old?{...item,price:product?deliveryItemPrice(storeById(report.storeId),product,report.date,old.price??item.price):old.price??item.price,separate:old.separate??item.separate}:item})}
