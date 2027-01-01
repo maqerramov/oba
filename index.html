@@ -258,7 +258,7 @@
 					<div class="panel"><div class="panel-head"><h2>Общие настройки</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Язык</label><select id="setting-language"><option value="ru">Русский</option><option value="az">Азербайджанский</option><option value="en">Английский</option></select></div><div class="field"><label>Валюта</label><select id="setting-currency"><option value="AZN">Азербайджанский манат</option><option value="RUB">Российский рубль</option><option value="USD">Доллар США</option></select></div><label class="check"><input type="checkbox" id="setting-dark">Темная тема</label><label class="check"><input type="checkbox" id="setting-mono">Черно-белый режим печати</label></div></div>
 					<div class="panel"><div class="panel-head"><h2>Информация о пользователях</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Имя экспедитора</label><input id="setting-expeditor"></div><div class="field"><label>Имя поставщика</label><input id="setting-supplier"></div></div></div>
 					<div class="panel"><div class="panel-head"><h2>Управление данными</h2></div><div class="panel-body btn-row"><button class="btn btn-blue" id="export-data">Поделиться / скачать данные</button><label class="btn btn-green file-label">Импортировать файл<input type="file" id="import-data" class="import-file-input" accept=".json,application/json,text/json,.txt,text/plain,application/octet-stream"></label><button class="btn btn-red" id="delete-bad-delivery" style="margin-top:8px">🗑️ Удалить битую поставку</button><div class="panel-note" id="import-status" role="status" aria-live="polite" style="flex-basis:100%"></div></div></div>
-					<div class="panel-note" id="app-version" style="text-align:center">1.0.29</div>
+					<div class="panel-note" id="app-version" style="text-align:center">1.0.30</div>
 				</section>
 			</main>
 		</div>
@@ -269,7 +269,7 @@
 		const KEY='hlebny-uchet-v1',STORAGE_VERSION=2;
 		const STORAGE={workspace:(user,workspace)=>`${KEY}:workspace:${user}:${workspace}`,active:user=>`${KEY}:active-workspace:${user}`,version:`${KEY}:version`};
 		// Bump this together with version.json when publishing a new application version.
-		const APP_VERSION='1.0.29';
+		const APP_VERSION='1.0.30';
 		const accountingDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Baku',year:'numeric',month:'2-digit',day:'2-digit'});
 		const today=()=>{const parts=Object.fromEntries(accountingDateFormat.formatToParts(new Date()).map(part=>[part.type,part.value]));return `${parts.year}-${parts.month}-${parts.day}`};
 		const defaults={products:[],stores:[],networkPrices:{},reports:[],loads:[],deliveryDrafts:[],debtTransactions:[],debtEntries:{},gifts:[],monthlySalesArchive:{},receiptMetadata:{},receivedInvoices:{},lastBackupAt:null,trips:['Утро','День','Вечер'],settings:{language:'ru',currency:'AZN',dark:true,monoPrint:false,expeditor:'Terlan',supplier:'Xirdalan zavod coreyi',deliveryHistoryLocked:true}};
@@ -297,7 +297,7 @@
 		function isOffline(error){return !!error&&(!navigator.onLine||!error.status&&(!error.code||error.code==='NETWORK_ERROR')&&(!error.message||error instanceof TypeError||/failed to fetch|network|load failed|offline|timeout|aborted/i.test(error.message)))}
 		function retryable(error){return !error||isOffline(error)||error.message==='ACCOUNTING_VERSION_CONFLICT'||error.code==='40001'||error.status===408||error.status===429||error.status>=500}
 		function sameLocalState(left,right){const sorted=value=>{if(Array.isArray(value))return value.map(sorted);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,sorted(value[key])]));return value};return JSON.stringify(sorted(normalizeState(left)))===JSON.stringify(sorted(normalizeState(right)))}
-		function normalizeState(old={}){const state=normalizeStateData(old);state.receivedInvoices=state.receivedInvoices&&typeof state.receivedInvoices==='object'&&!Array.isArray(state.receivedInvoices)?state.receivedInvoices:{};state.networkPrices=old.networkPrices&&typeof old.networkPrices==='object'&&!Array.isArray(old.networkPrices)?old.networkPrices:{};return state}
+		function normalizeState(old={}){const state=normalizeStateData(old);Object.assign(state,debtRecords(state));state.receivedInvoices=state.receivedInvoices&&typeof state.receivedInvoices==='object'&&!Array.isArray(state.receivedInvoices)?state.receivedInvoices:{};state.networkPrices=old.networkPrices&&typeof old.networkPrices==='object'&&!Array.isArray(old.networkPrices)?old.networkPrices:{};return state}
 		function normalizeStateData(old){const state={...defaults,...old,settings:{...defaults.settings,...(old.settings||{})},products:Array.isArray(old.products)?old.products:[],stores:Array.isArray(old.stores)?old.stores:[],reports:Array.isArray(old.reports)?old.reports:[],loads:Array.isArray(old.loads)?old.loads:[],deliveryDrafts:Array.isArray(old.deliveryDrafts)?old.deliveryDrafts:[],debtTransactions:Array.isArray(old.debtTransactions)?old.debtTransactions:[],debtEntries:old.debtEntries&&typeof old.debtEntries==='object'&&!Array.isArray(old.debtEntries)?old.debtEntries:{},gifts:Array.isArray(old.gifts)?old.gifts:[],monthlySalesArchive:old.monthlySalesArchive&&typeof old.monthlySalesArchive==='object'&&!Array.isArray(old.monthlySalesArchive)?old.monthlySalesArchive:{},receiptMetadata:old.receiptMetadata&&typeof old.receiptMetadata==='object'&&!Array.isArray(old.receiptMetadata)?old.receiptMetadata:{}};const legacy=archiveFrom(old);state.reports=mergeHistory(state.reports,legacy.reports,'reports');state.deliveryDrafts=mergeHistory(state.deliveryDrafts,legacy.deliveryDrafts,'deliveryDrafts');for(const oldReport of legacy.reports){const report=state.reports.find(item=>historyKey(item,'reports')===historyKey(oldReport,'reports'));if(report&&oldReport.id&&oldReport.id!==report.id&&state.debtEntries[oldReport.id]){state.debtEntries={...state.debtEntries};if(!state.debtEntries[report.id])state.debtEntries[report.id]=state.debtEntries[oldReport.id];delete state.debtEntries[oldReport.id]}}delete state.archive;delete state.deliveryArchive;delete state.archivedReports;delete state.archivedDeliveryDrafts;removeEmptyReports(state);return state}
 		function canonicalState(value){const result=normalizeState(value);result.reports=result.reports.map(report=>{const trip=deliveryTripLabel(deliveryRecordTrip(report))||'Утро',normalized=deliveryCanonical(report);return {...normalized,id:report.id||`${report.storeId}|${report.date}|${trip}`,trip,paymentType:report.paymentType||'cash',paymentStatusDefined:report.paymentStatusDefined??!!report.paymentType,invoiceReceived:!!report.invoiceReceived,locked:report.locked??true}});result.deliveryDrafts=result.deliveryDrafts.map(draft=>deliveryCanonical(draft));result.products.forEach((product,index)=>{if(product.order==null)product.order=index});result.stores.forEach((store,index)=>{if(store.openingDebt==null)store.openingDebt=Number(store.opening_debt)||0;if(store.order==null)store.order=index});return result}
 		function stableValue(value){if(Array.isArray(value))return value.map(stableValue);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,stableValue(value[key])]));return value}
@@ -307,9 +307,24 @@
 			if(!['cash','debt'].includes(report.paymentType||'cash'))return 0;
 			return report.debtAmount==null?(report.paymentType==='debt'?reportTotal(report):0):Number(report.debtAmount)||0;
 		}
+		function debtRecords(source){
+			const transactions=[],entries={...(source?.debtEntries||{})},ids=new Set();
+			for(const original of Array.isArray(source?.debtTransactions)?source.debtTransactions:[]){if(!original||typeof original!=='object'){transactions.push(original);continue}const type=original.type||original.status||original.kind,item=type&&type!==original.type?{...original,type}:original;if(item.id&&ids.has(item.id))continue;transactions.push(item);if(item.id)ids.add(item.id)}
+			const transactionType=value=>{const type=String(value||'').toLowerCase();return type==='payment'||type==='gift-writeoff'||type==='add'?type:null};
+			for(const [key,value] of Object.entries(entries)){
+				if(!value||typeof value!=='object')continue;
+				const clean=key.startsWith('entry:')?key.slice(6):key,prefix=clean.split(':')[0],type=transactionType(value.type)||transactionType(value.status)||transactionType(value.kind)||transactionType(prefix)||(Number(value.amount)<0?'payment':null);
+				if(ids.has(clean)||ids.has(value.id)||type){
+					delete entries[key];
+					const id=value.id||clean;
+					if(type&&!ids.has(id)){transactions.push({...value,id,type,amount:Math.abs(Number(value.amount)||0)});ids.add(id)}
+				}
+			}
+			return {debtEntries:entries,debtTransactions:transactions};
+		}
 		function debtReportKey(report){return report?.storeId&&report?.date?`${report.storeId}|${report.date}|${deliveryTripLabel(report.trip)||report.trip||'Утро'}`:null}
 		function debtLedgerFor(source){
-			const entries={},reports=new Map(),aliases=new Map(),buckets=new Map(),matched=new Set(),raw=Object.entries(source.debtEntries||{});
+			const entries={},reports=new Map(),aliases=new Map(),buckets=new Map(),matched=new Set(),raw=Object.entries(debtRecords(source).debtEntries);
 			const amountKey=value=>Math.round((Number(value)||0)*100);
 			const bucketKey=(store,date,amount)=>store&&date?`${store}|${date}|${amountKey(amount)}`:null;
 			const reportKey=report=>report.id||debtReportKey(report);
@@ -1205,16 +1220,16 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		function shiftIsoDate(date,delta){const value=new Date(`${date}T12:00:00`);value.setDate(value.getDate()+delta);return `${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,'0')}-${String(value.getDate()).padStart(2,'0')}`}
 		function giftAmountForRoute(storeId,date,trip){return state.gifts.filter(gift=>gift.storeId===storeId&&gift.date===date&&gift.trip===trip).reduce((sum,gift)=>sum+(Number(gift.amount)||0),0)}
 		function giftAmountForStore(storeId){return state.gifts.filter(gift=>gift.storeId===storeId).reduce((sum,gift)=>sum+(Number(gift.amount)||0),0)}
-		function giftWriteoffTotal(storeId){return state.debtTransactions.filter(action=>action.storeId===storeId&&action.type==='gift-writeoff').reduce((sum,action)=>sum+(Number(action.amount)||0),0)}
+		function giftWriteoffTotal(storeId){return debtRecords(state).debtTransactions.filter(action=>action.storeId===storeId&&action.type==='gift-writeoff').reduce((sum,action)=>sum+(Number(action.amount)||0),0)}
 		function outstandingGiftAmount(storeId){return Math.max(0,giftAmountForStore(storeId)-giftWriteoffTotal(storeId))}
 		function giftWriteoffAvailable(storeId){return Math.round(Math.min(outstandingGiftAmount(storeId),Math.max(0,debtAt(storeId,today())))*100)/100}
 		function giftWriteoffLabel(){return ({ru:'Списать пай',az:'Payı sil',en:'Write off gift'})[state.settings.language]||'Списать пай'}
 		function cashDebtPaymentLabel(){return ({ru:'Платежи наличными по задолженности',az:'Borc üzrə nağd ödənişlər',en:'Cash debt payments'})[state.settings.language]||'Платежи наличными по задолженности'}
 		function giftWriteoffPaymentLabel(){return ({ru:'Списание пая из задолженности',az:'Payın borcdan silinməsi',en:'Gift write-off from debt'})[state.settings.language]||'Списание пая из задолженности'}
 		function debtAt(storeId,date=today()){
-			const dailyChanges=new Map(),store=storeById(storeId);const addChange=(day,amount)=>dailyChanges.set(day,(dailyChanges.get(day)||0)+amount);
+			const dailyChanges=new Map(),store=storeById(storeId),records=debtRecords(state);const addChange=(day,amount)=>dailyChanges.set(day,(dailyChanges.get(day)||0)+amount);
 			for(const entry of Object.values(debtLedgerFor(state)))if(entry.storeId===storeId&&entry.date<=date&&entry.amount)addChange(entry.date,Number(entry.amount)||0);
-			for(const action of state.debtTransactions)if(action.storeId===storeId&&action.date<=date)addChange(action.date,action.type==='add'?Number(action.amount):-Number(action.amount));
+			for(const action of records.debtTransactions)if(action.storeId===storeId&&action.date<=date)addChange(action.date,action.type==='add'?Number(action.amount):-Number(action.amount));
 			return roundCurrency([...dailyChanges].sort((a,b)=>a[0].localeCompare(b[0])).reduce((balance,[,change])=>balance+change,Number(store?.openingDebt)||0));
 		}
 		function debtLabel(balance){return ({ru:balance<0?'Переплата':'Долг',az:balance<0?'Artıq ödəniş':'Borc',en:balance<0?'Overpayment':'Debt'})[state.settings.language]|| (balance<0?'Переплата':'Долг')}
@@ -1239,10 +1254,10 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 			return fillMissingDeliveryDetails({products:productId?state.products.filter(product=>product.id===productId):state.products,stores:storeId?state.stores.filter(store=>store.id===storeId):state.stores,reports:storeId?state.reports.filter(report=>report.storeId===storeId):state.reports,deliveryDrafts:storeId?state.deliveryDrafts.filter(draft=>draft.key?.split('|')[0]===storeId):state.deliveryDrafts});
 		}
 		// Deleted stores retain their transaction history but no longer contribute to results.
-		function debtPayments(date){return state.debtTransactions.filter(t=>t.date===date&&(t.type==='payment'||t.type==='gift-writeoff')&&state.stores.some(s=>s.id===t.storeId)).reduce((sum,t)=>sum+Number(t.amount),0)}
-		function cashDebtPayments(date){return state.debtTransactions.filter(t=>t.date===date&&t.type==='payment'&&state.stores.some(s=>s.id===t.storeId)).reduce((sum,t)=>sum+Number(t.amount),0)}
+		function debtPayments(date){return debtRecords(state).debtTransactions.filter(t=>t.date===date&&(t.type==='payment'||t.type==='gift-writeoff')&&state.stores.some(s=>s.id===t.storeId)).reduce((sum,t)=>sum+Number(t.amount),0)}
+		function cashDebtPayments(date){return debtRecords(state).debtTransactions.filter(t=>t.date===date&&t.type==='payment'&&state.stores.some(s=>s.id===t.storeId)).reduce((sum,t)=>sum+Number(t.amount),0)}
 		function giftWriteoffs(date){return state.debtTransactions.filter(t=>t.date===date&&t.type==='gift-writeoff'&&state.stores.some(s=>s.id===t.storeId)).reduce((sum,t)=>sum+Number(t.amount),0)}
-		function storeDebtPayments(storeId,date=today()){return state.debtTransactions.filter(t=>t.storeId===storeId&&t.date===date&&(t.type==='payment'||t.type==='gift-writeoff')&&state.stores.some(s=>s.id===t.storeId)).reduce((sum,t)=>sum+Number(t.amount),0)}
+		function storeDebtPayments(storeId,date=today()){return debtRecords(state).debtTransactions.filter(t=>t.storeId===storeId&&t.date===date&&(t.type==='payment'||t.type==='gift-writeoff')&&state.stores.some(s=>s.id===t.storeId)).reduce((sum,t)=>sum+Number(t.amount),0)}
 		function allDebt(date){return roundCurrency(state.stores.reduce((sum,store)=>sum+Math.max(0,debtAt(store.id,date)),0))}
 		function refreshDebtViews(storeId,date){const deliveryVisible=!$('delivery-screen').classList.contains('hidden')&&selectedStoreId===storeId;renderClients();renderStores();renderResults();renderSummary();if(deliveryVisible){renderDelivery();renderDeliveryDebtStatus()}}
 		function formatUnits(n){return `${Number(n)||0} шт.`}
@@ -1939,6 +1954,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 			if(source.networkPrices&&typeof source.networkPrices==='object')result.networkPrices={...(previous.networkPrices||{}),...(imported.networkPrices||{})};
 			if(source.monthlySalesArchive&&typeof source.monthlySalesArchive==='object')result.monthlySalesArchive={...(previous.monthlySalesArchive||{}),...(imported.monthlySalesArchive||{})};
 			for(const field of ['receiptMetadata','receivedInvoices'])if(source[field]&&typeof source[field]==='object')result[field]={...(previous[field]||{}),...(imported[field]||{})};
+			Object.assign(result,debtRecords(result));
 			if(source.debtEntries&&typeof source.debtEntries==='object'&&!Array.isArray(source.debtEntries))result.debtEntries=debtLedgerFor(result);
 			return result;
 		}
