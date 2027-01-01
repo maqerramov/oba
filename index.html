@@ -251,7 +251,7 @@
 					<div class="panel"><div class="panel-head"><h2>Общие настройки</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Язык</label><select id="setting-language"><option value="ru">Русский</option><option value="az">Азербайджанский</option><option value="en">Английский</option></select></div><div class="field"><label>Валюта</label><select id="setting-currency"><option value="AZN">Азербайджанский манат</option><option value="RUB">Российский рубль</option><option value="USD">Доллар США</option></select></div><label class="check"><input type="checkbox" id="setting-dark">Темная тема</label><label class="check"><input type="checkbox" id="setting-mono">Черно-белый режим печати</label></div></div>
 					<div class="panel"><div class="panel-head"><h2>Информация о пользователях</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Имя экспедитора</label><input id="setting-expeditor"></div><div class="field"><label>Имя поставщика</label><input id="setting-supplier"></div></div></div>
 					<div class="panel"><div class="panel-head"><h2>Управление данными</h2></div><div class="panel-body btn-row"><button class="btn btn-blue" id="export-data">Поделиться / скачать данные</button><label class="btn btn-green file-label">Импортировать файл<input type="file" id="import-data" class="import-file-input" accept=".json,application/json,text/json,.txt,text/plain,application/octet-stream"></label><button class="btn btn-red" id="delete-bad-delivery" style="margin-top:8px">🗑️ Удалить битую поставку</button><div class="panel-note" id="import-status" role="status" aria-live="polite" style="flex-basis:100%"></div></div></div>
-					<div class="panel-note" id="app-version" style="text-align:center">1.0.21</div>
+					<div class="panel-note" id="app-version" style="text-align:center">1.0.22</div>
 				</section>
 			</main>
 		</div>
@@ -262,7 +262,7 @@
 		const KEY='hlebny-uchet-v1',STORAGE_VERSION=2;
 		const STORAGE={workspace:(user,workspace)=>`${KEY}:workspace:${user}:${workspace}`,active:user=>`${KEY}:active-workspace:${user}`,version:`${KEY}:version`};
 		// Bump this together with version.json when publishing a new application version.
-		const APP_VERSION='1.0.21';
+		const APP_VERSION='1.0.22';
 		const accountingDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Baku',year:'numeric',month:'2-digit',day:'2-digit'});
 		const today=()=>{const parts=Object.fromEntries(accountingDateFormat.formatToParts(new Date()).map(part=>[part.type,part.value]));return `${parts.year}-${parts.month}-${parts.day}`};
 		const defaults={products:[],stores:[],networkPrices:{},reports:[],loads:[],deliveryDrafts:[],debtTransactions:[],debtEntries:{},gifts:[],monthlySalesArchive:{},receiptMetadata:{},receivedInvoices:{},lastBackupAt:null,trips:['Утро','День','Вечер'],settings:{language:'ru',currency:'AZN',dark:true,monoPrint:false,expeditor:'Terlan',supplier:'Xirdalan zavod coreyi',deliveryHistoryLocked:true}};
@@ -1167,7 +1167,11 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		function deliveryEntriesFor(date){return deliveryEntriesForState(state,date)}
 		function datesBetween(from,to){const dates=[];let current=new Date(`${from}T12:00:00`),end=new Date(`${to}T12:00:00`);for(let index=0;current<=end&&index<370;index++,current.setDate(current.getDate()+1))dates.push(`${current.getFullYear()}-${String(current.getMonth()+1).padStart(2,'0')}-${String(current.getDate()).padStart(2,'0')}`);return dates}
 		function invoiceReceiptKey(storeId,date,trip){return `${storeId}|${date}|${trip}`}
-		function invoiceReceiptStatus(storeId,date,trip){const key=invoiceReceiptKey(storeId,date,trip),value=state.receivedInvoices[key];return typeof value==='boolean'?value:undefined}
+		function invoiceReceiptStatus(storeId,date,trip){
+			const value=state.receivedInvoices[invoiceReceiptKey(storeId,date,trip)],day=state.receivedInvoices[invoiceReceiptKey(storeId,date,'day')];
+			return typeof value==='boolean'?value:typeof day==='boolean'?day:undefined;
+		}
+		function invoiceRangeFor(storeId,range){return range==='day'||range==='trip'?range:storeById(storeId)?.receiptByTrip?'trip':'day'}
 		function reportHasUnreceivedInvoice(report){const status=invoiceReceiptStatus(report.storeId,report.date,report.trip);if(status===true)return false;if(status===false)return true;return !report.invoiceReceived&&(!!report.invoiceRange||report.paymentType==='debt'&&(report.debtAmount==null||(Number(report.debtAmount)||0)>0)||report.paymentType==='cash'&&(Number(report.debtAmount)||0)>0)}
 		function salesDetailsForDate(source,date){const totals={quantity:0,amount:0,products:{}};for(const entry of deliveryEntriesForState(source,date)){if(entry.itemsArchived)continue;for(const item of entry.items||[]){const quantity=soldQty(item),amount=quantity*Number(item.price||0),productId=item.productId,product=totals.products[productId]||(totals.products[productId]={name:item.productName||state.products.find(row=>row.id===productId)?.name||'',quantity:0,amount:0,separateAmount:0});product.quantity+=quantity;product.amount+=amount;if(item.separate)product.separateAmount+=amount;totals.quantity+=quantity;totals.amount+=amount}}return totals}
 		function roundCurrency(value){return Math.round((Number(value)||0)*100)/100}
@@ -1562,8 +1566,8 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 			updateCumulative();
 		}
 		function unreceivedInvoices(storeId=''){
-			const all=allReports(),reports=all.filter(report=>reportHasUnreceivedInvoice(report)&&(!storeId||report.storeId===storeId)).map(report=>({kind:'report',storeId:report.storeId,date:report.date,trip:report.trip,range:report.invoiceRange==='day'?'day':'trip',storeName:report.storeName||storeById(report.storeId)?.name||'',reportId:report.id}));
-			const drafts=allDrafts().map(draft=>{const [draftStoreId,date,...tripParts]=draft.key.split('|'),trip=tripParts.join('|');return {draft,storeId:draftStoreId,date,trip}}).filter(entry=>{const status=invoiceReceiptStatus(entry.storeId,entry.date,entry.trip);return (status===false||status===undefined&&entry.draft.invoiceReceived===false)&&(!storeId||entry.storeId===storeId)&&!all.some(report=>report.storeId===entry.storeId&&report.date===entry.date&&report.trip===entry.trip)}).map(entry=>({kind:'draft',storeId:entry.storeId,date:entry.date,trip:entry.trip,range:entry.draft.invoiceRange==='day'?'day':'trip',storeName:storeById(entry.storeId)?.name||'',draftKey:entry.draft.key}));
+			const all=allReports(),reports=all.filter(report=>reportHasUnreceivedInvoice(report)&&(!storeId||report.storeId===storeId)).map(report=>({kind:'report',storeId:report.storeId,date:report.date,trip:report.trip,range:invoiceRangeFor(report.storeId,report.invoiceRange),storeName:report.storeName||storeById(report.storeId)?.name||'',reportId:report.id}));
+			const drafts=allDrafts().map(draft=>{const [draftStoreId,date,...tripParts]=draft.key.split('|'),trip=tripParts.join('|');return {draft,storeId:draftStoreId,date,trip}}).filter(entry=>{const status=invoiceReceiptStatus(entry.storeId,entry.date,entry.trip);return (status===false||status===undefined&&entry.draft.invoiceReceived===false)&&(!storeId||entry.storeId===storeId)&&!all.some(report=>report.storeId===entry.storeId&&report.date===entry.date&&report.trip===entry.trip)}).map(entry=>({kind:'draft',storeId:entry.storeId,date:entry.date,trip:entry.trip,range:invoiceRangeFor(entry.storeId,entry.draft.invoiceRange),storeName:storeById(entry.storeId)?.name||'',draftKey:entry.draft.key}));
 			const grouped=new Map();for(const invoice of [...reports,...drafts]){const key=invoice.range==='day'?`${invoice.storeId}|${invoice.date}|day`:`${invoice.storeId}|${invoice.date}|${invoice.trip}|trip`,existing=grouped.get(key);if(existing){existing.trip=state.trips.find(route=>[existing.trip,invoice.trip].includes(route))||existing.trip}else grouped.set(key,{...invoice})}
 			return [...grouped.values()].sort((a,b)=>b.date.localeCompare(a.date)||a.storeName.localeCompare(b.storeName,locale())||state.trips.indexOf(a.trip)-state.trips.indexOf(b.trip));
 		}
@@ -1653,8 +1657,11 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 			const reports=reportsFor(date,storeId).filter(item=>range==='day'||item.trip===trip),prefix=`${storeId}|${date}|`,drafts=draftsFor(date).filter(item=>item.key.startsWith(prefix)&&(range==='day'||item.key.slice(prefix.length)===trip)),records=[...reports,...drafts],previous=records.map(record=>({record,received:record.invoiceReceived,range:record.invoiceRange})),oldInvoices=state.receivedInvoices;
 			if(date<today()){
 				// Historical invoice status is stored separately so the delivery history lock remains intact.
-				const trips=range==='day'?[...new Set([...state.trips,...reports.map(report=>report.trip),...drafts.map(draft=>draft.key.slice(prefix.length))])]:[trip];
-				state.receivedInvoices={...state.receivedInvoices};for(const route of trips)state.receivedInvoices[invoiceReceiptKey(storeId,date,route)]=received;
+				state.receivedInvoices={...state.receivedInvoices};
+				if(range==='day'){
+					for(const key of Object.keys(state.receivedInvoices))if(key.startsWith(prefix))delete state.receivedInvoices[key];
+					state.receivedInvoices[invoiceReceiptKey(storeId,date,'day')]=received;
+				}else state.receivedInvoices[invoiceReceiptKey(storeId,date,trip)]=received;
 			}else records.forEach(record=>{record.invoiceReceived=received;record.invoiceRange=range});
 			if(!save()){state.receivedInvoices=oldInvoices;for(const entry of previous){if(entry.received===undefined)delete entry.record.invoiceReceived;else entry.record.invoiceReceived=entry.received;if(entry.range===undefined)delete entry.record.invoiceRange;else entry.record.invoiceRange=entry.range}return false}
 			renderInvoices();renderClients();if(selectedStoreId===storeId&&!$('delivery-screen').classList.contains('hidden'))renderDelivery();return true;
