@@ -258,7 +258,7 @@
 					<div class="panel"><div class="panel-head"><h2>Общие настройки</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Язык</label><select id="setting-language"><option value="ru">Русский</option><option value="az">Азербайджанский</option><option value="en">Английский</option></select></div><div class="field"><label>Валюта</label><select id="setting-currency"><option value="AZN">Азербайджанский манат</option><option value="RUB">Российский рубль</option><option value="USD">Доллар США</option></select></div><label class="check"><input type="checkbox" id="setting-dark">Темная тема</label><label class="check"><input type="checkbox" id="setting-mono">Черно-белый режим печати</label></div></div>
 					<div class="panel"><div class="panel-head"><h2>Информация о пользователях</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Имя экспедитора</label><input id="setting-expeditor"></div><div class="field"><label>Имя поставщика</label><input id="setting-supplier"></div></div></div>
 					<div class="panel"><div class="panel-head"><h2>Управление данными</h2></div><div class="panel-body btn-row"><button class="btn btn-blue" id="export-data">Поделиться / скачать данные</button><label class="btn btn-green file-label">Импортировать файл<input type="file" id="import-data" class="import-file-input" accept=".json,application/json,text/json,.txt,text/plain,application/octet-stream"></label><button class="btn btn-red" id="delete-bad-delivery" style="margin-top:8px">🗑️ Удалить битую поставку</button><div class="panel-note" id="import-status" role="status" aria-live="polite" style="flex-basis:100%"></div></div></div>
-					<div class="panel-note" id="app-version" style="text-align:center">1.0.27</div>
+					<div class="panel-note" id="app-version" style="text-align:center">1.0.28</div>
 				</section>
 			</main>
 		</div>
@@ -269,7 +269,7 @@
 		const KEY='hlebny-uchet-v1',STORAGE_VERSION=2;
 		const STORAGE={workspace:(user,workspace)=>`${KEY}:workspace:${user}:${workspace}`,active:user=>`${KEY}:active-workspace:${user}`,version:`${KEY}:version`};
 		// Bump this together with version.json when publishing a new application version.
-		const APP_VERSION='1.0.27';
+		const APP_VERSION='1.0.28';
 		const accountingDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Baku',year:'numeric',month:'2-digit',day:'2-digit'});
 		const today=()=>{const parts=Object.fromEntries(accountingDateFormat.formatToParts(new Date()).map(part=>[part.type,part.value]));return `${parts.year}-${parts.month}-${parts.day}`};
 		const defaults={products:[],stores:[],networkPrices:{},reports:[],loads:[],deliveryDrafts:[],debtTransactions:[],debtEntries:{},gifts:[],monthlySalesArchive:{},receiptMetadata:{},receivedInvoices:{},lastBackupAt:null,trips:['Утро','День','Вечер'],settings:{language:'ru',currency:'AZN',dark:true,monoPrint:false,expeditor:'Terlan',supplier:'Xirdalan zavod coreyi',deliveryHistoryLocked:true}};
@@ -723,7 +723,7 @@ const cloud={
     if(!data.state||typeof data.state!=='object'||!Array.isArray(data.state.reports)||!Array.isArray(data.state.deliveryDrafts))throw new Error('Некорректный ответ Supabase: поставки');
     return {...data,rowsConfirmed:true};
   },
-  saveRows:async(base,payload,version,keepalive=false)=>{
+  saveRows:async(base,payload,version,keepalive=false,importSnapshot=false)=>{
     const repaired=new Set();
     for(;;){
     const cleaned=structuredClone(payload);
@@ -749,6 +749,12 @@ const cloud={
     const previous=base?structuredClone(base):base;
     if(previous)cleanDeliveryState(previous);
     const changes=rowChanges(previous,cleaned),deliveries=deliveryRows(cleaned);
+    if(importSnapshot){
+      const debts=new Map();
+      for(const item of cleaned.debtTransactions||[])if(item?.id)debts.set(item.id,{table:'debts',id:item.id,value:{id:item.id,kind:'transaction',record:item}});
+      for(const [key,item] of Object.entries(cleaned.debtEntries||{}))if(item&&typeof item==='object'){const id=`entry:${key}`;debts.set(id,{table:'debts',id,value:{id,kind:'entry',key,record:item}})}
+      for(const [id,change] of debts){const index=changes.findIndex(item=>item.table==='debts'&&item.id===id);if(index<0)changes.push(change);else changes[index]=change}
+    }
     for(let index=changes.length-1;index>=0;index--){
       const change=changes[index];
       if(change.table!=='deliveries'||!change.value)continue;
@@ -961,7 +967,7 @@ const cloud={
     const inflight=!cloud.pending&&!cloud.saving?cloud.inflight:null;
     if(!navigator.onLine||cloud.failed&&!retryable(cloud.saveError)||!cloud.pending&&!inflight)return;
     const pending=cloud.pending||inflight.pending,revision=cloud.pending?cloud.revision:inflight.revision;cloud.pending=null;cloud.clearAutosave();cloud.exiting=true;cloud.saving=true;cloud.exitGeneration++;let retryConflict=false;
-    const request=cloud.saveRows(pending.base||cloud.base,pending.payload,cloud.version,true)
+    const request=cloud.saveRows(pending.base||cloud.base,pending.payload,cloud.version,true,!!pending.importSnapshot)
       .then(result=>cloud.saved(pending,revision,pending.payload,Number(result?.version)||cloud.version,result?.delivery_revision))
       .catch(async error=>{await cloud.saveFailed(pending,revision,error);if((error.message==='ACCOUNTING_VERSION_CONFLICT'||error.code==='40001')&&navigator.onLine){retryConflict=true;cloud.failed=false;cloud.saveError=null;cloud.autosaveDue=true}})
       .finally(()=>{cloud.exiting=false;cloud.saving=false;if(retryConflict){if(cloud.sending)cloud.autosaveDue=true;else cloud.run()}else if(cloud.autosaveDue&&cloud.pending&&!cloud.failed){cloud.autosaveDue=false;cloud.exit()}});
@@ -991,7 +997,7 @@ const cloud={
           try{
             if(cloud.exitGeneration!==exitGeneration)return;
             cloud.saving=true;
-            const result=await cloud.saveRows(remote,payload,version,true);
+            const result=await cloud.saveRows(remote,payload,version,true,!!pending.importSnapshot);
             if(pending.workspace!==cloud.workspace)return;
             cloud.saved(pending,revision,payload,Number(result?.version)||version,result?.delivery_revision);return;
           }catch(error){if(error.message!=='ACCOUNTING_VERSION_CONFLICT'&&error.code!=='40001')throw error;lastError=error}
@@ -999,7 +1005,7 @@ const cloud={
         }
         throw lastError;
       }catch(error){await cloud.saveFailed(pending,revision,error)}
-    }).finally(()=>{cloud.sending=false;cloud.inflight=null;if(cloud.autosaveDue&&cloud.pending&&!cloud.failed&&!cloud.exiting){cloud.autosaveDue=false;cloud.run()}});
+    }).finally(()=>{cloud.sending=false;cloud.inflight=null;if(cloud.pending?.importSnapshot&&!pending.importSnapshot&&!cloud.exiting){cloud.failed=false;cloud.saveError=null;cloud.autosaveDue=false;cloud.run()}else if(cloud.pending&&(cloud.autosaveDue||cloud.pending.importSnapshot)&&!cloud.failed&&!cloud.exiting){cloud.autosaveDue=false;cloud.run()}});
   },
   retry:()=>{
     if(!cloud.ready)return false;
