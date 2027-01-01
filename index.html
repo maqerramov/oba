@@ -251,7 +251,7 @@
 					<div class="panel"><div class="panel-head"><h2>Общие настройки</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Язык</label><select id="setting-language"><option value="ru">Русский</option><option value="az">Азербайджанский</option><option value="en">Английский</option></select></div><div class="field"><label>Валюта</label><select id="setting-currency"><option value="AZN">Азербайджанский манат</option><option value="RUB">Российский рубль</option><option value="USD">Доллар США</option></select></div><label class="check"><input type="checkbox" id="setting-dark">Темная тема</label><label class="check"><input type="checkbox" id="setting-mono">Черно-белый режим печати</label></div></div>
 					<div class="panel"><div class="panel-head"><h2>Информация о пользователях</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Имя экспедитора</label><input id="setting-expeditor"></div><div class="field"><label>Имя поставщика</label><input id="setting-supplier"></div></div></div>
 					<div class="panel"><div class="panel-head"><h2>Управление данными</h2></div><div class="panel-body btn-row"><button class="btn btn-blue" id="export-data">Поделиться / скачать данные</button><label class="btn btn-green file-label">Импортировать файл<input type="file" id="import-data" class="import-file-input" accept=".json,application/json,text/json,.txt,text/plain,application/octet-stream"></label><button class="btn btn-red" id="delete-bad-delivery" style="margin-top:8px">🗑️ Удалить битую поставку</button><div class="panel-note" id="import-status" role="status" aria-live="polite" style="flex-basis:100%"></div></div></div>
-					<div class="panel-note" id="app-version" style="text-align:center">1.0.24</div>
+					<div class="panel-note" id="app-version" style="text-align:center">1.0.25</div>
 				</section>
 			</main>
 		</div>
@@ -262,7 +262,7 @@
 		const KEY='hlebny-uchet-v1',STORAGE_VERSION=2;
 		const STORAGE={workspace:(user,workspace)=>`${KEY}:workspace:${user}:${workspace}`,active:user=>`${KEY}:active-workspace:${user}`,version:`${KEY}:version`};
 		// Bump this together with version.json when publishing a new application version.
-		const APP_VERSION='1.0.24';
+		const APP_VERSION='1.0.25';
 		const accountingDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Baku',year:'numeric',month:'2-digit',day:'2-digit'});
 		const today=()=>{const parts=Object.fromEntries(accountingDateFormat.formatToParts(new Date()).map(part=>[part.type,part.value]));return `${parts.year}-${parts.month}-${parts.day}`};
 		const defaults={products:[],stores:[],networkPrices:{},reports:[],loads:[],deliveryDrafts:[],debtTransactions:[],debtEntries:{},gifts:[],monthlySalesArchive:{},receiptMetadata:{},receivedInvoices:{},lastBackupAt:null,trips:['Утро','День','Вечер'],settings:{language:'ru',currency:'AZN',dark:true,monoPrint:false,expeditor:'Terlan',supplier:'Xirdalan zavod coreyi',deliveryHistoryLocked:true}};
@@ -709,7 +709,9 @@ const cloud={
     if(!data.state||typeof data.state!=='object'||!Array.isArray(data.state.reports)||!Array.isArray(data.state.deliveryDrafts))throw new Error('Некорректный ответ Supabase: поставки');
     return {...data,rowsConfirmed:true};
   },
-  saveRows:(base,payload,version,keepalive=false)=>{
+  saveRows:async(base,payload,version,keepalive=false)=>{
+    const repaired=new Set();
+    for(;;){
     const cleaned=structuredClone(payload);
     const validTrips=new Set((state.trips||['Утро','День','Вечер']).map(deliveryTripLabel).filter(Boolean));
 
@@ -751,9 +753,11 @@ const cloud={
         change.value[field]=deliveryOutbound(record);
       }
     }
-    if(!changes.length)return Promise.resolve({version});
+    if(!changes.length)return {version};
     const body={changes,expected_version:version};
-    return cloud.auth('/rest/v1/rpc/save_accounting_row_changes',{method:'POST',body,keepalive:keepalive&&JSON.stringify(body).length<60000});
+    try{return await cloud.auth('/rest/v1/rpc/save_accounting_row_changes',{method:'POST',body,keepalive:keepalive&&JSON.stringify(body).length<60000})}
+    catch(error){const id=productConflictId(error);if(!id||repaired.has(id)||!repairLocalProductConflict(id,payload,base))throw error;repaired.add(id)}
+    }
   },
   apply:(data,initial=false)=>{
     const changed=cloud.workspace!==data.workspace_id,displayed=cloud.ready&&!changed,revoked=cloud.isDeputy&&!data.is_deputy,loaded=data.state||{},cached=readLocal(data.workspace_id),version=Number(data.version)||0,remote=canonicalState(loaded);
@@ -770,6 +774,7 @@ const cloud={
         if(cloud.pending)cloud.pending={...cloud.pending,payload:cloud.snapshot(),base:structuredClone(remote)};
         else if(!cloud.sending)cloud.enqueue(false,true);
         persistLocal(true);
+        if(initial&&navigator.onLine&&!cloud.sending)cloud.run();
         cloudSync.connect();return;
       }
     }
@@ -1741,6 +1746,62 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		function backupName(value){return typeof value==='string'?value.normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('ru'):''}
 		function backupTrip(value){return deliveryTripLabel(value)||value||'Утро'}
 		function backupReportKey(report){return report?.storeId&&report?.date?`${report.storeId}|${report.date}|${backupTrip(report.trip)}`:null}
+		function productConflictId(error){
+			const message=typeof error?.message==='string'?error.message:'',match=message.match(/ACCOUNTING_PRODUCT_ID_CONFLICT:\s*([^\s,]+)/);
+			return match?match[1]:null;
+		}
+		function rewriteProductIds(value,replacements,field=''){
+			const replace=value=>typeof value==='string'&&replacements.has(value)?replacements.get(value):value;
+			const key=value=>typeof value==='string'?value.split('|').map(replace).join('|'):value;
+			if(Array.isArray(value)){
+				const result=value.map(item=>rewriteProductIds(item,replacements,field)),seen=new Map();
+				if(field!=='products')return result;
+				for(let index=0;index<result.length;index++){const item=result[index],old=value[index];if(!item?.id)continue;const previous=seen.get(item.id);if(!previous){seen.set(item.id,{item,index,conflict:replacements.has(old.id)});continue}if(replacements.has(old.id))Object.assign(previous.item,item);else Object.assign(previous.item,{...item,...previous.item});result[index]=null}
+				return result.filter(Boolean);
+			}
+			if(!value||typeof value!=='object')return value;
+			const result={};
+			for(const [name,item] of Object.entries(value)){
+				const nextKey=key(name);
+				if(['productId','product_id'].includes(name))result[nextKey]=replace(item);
+				else if(name==='product'&&typeof item==='string')result[nextKey]=replace(item);
+				else if(name==='product'&&item&&typeof item==='object')result[nextKey]=rewriteProductIds(item,replacements,'product');
+				else if(name==='id'&&(field==='products'||field==='items'||field==='product'))result[nextKey]=replace(item);
+				else if(name==='key'&&typeof item==='string')result[nextKey]=key(item);
+				else result[nextKey]=rewriteProductIds(item,replacements,name);
+			}
+			return result;
+		}
+		function repairLocalProductConflict(id,payload,base){
+			if(!id)return false;
+			const sources=[payload,state,cloud.pending?.payload,cloud.inflight?.pending?.payload].filter(Boolean);
+			const findProduct=source=>(source?.products||[]).find(item=>item?.id===id);
+			const oldProduct=sources.map(findProduct).find(Boolean)||findProduct(base);
+			const references=(source)=>{if(!source)return false;const walk=value=>{if(typeof value==='string')return value.split('|').includes(id);if(Array.isArray(value))return value.some(walk);if(value&&typeof value==='object')return Object.entries(value).some(([key,item])=>key.split('|').includes(id)||walk(item));return false};return walk(source)};
+			const referenceName=source=>{if(!source)return null;if(Array.isArray(source)){for(const item of source){const name=referenceName(item);if(name)return name}return null}if(typeof source!=='object')return null;if((source.productId===id||source.product_id===id||source.product===id)&&typeof source.productName==='string'&&source.productName.trim())return source.productName;for(const item of Object.values(source)){const name=referenceName(item);if(name)return name}return null};
+			if(!oldProduct&&!sources.some(references)&&!references(base))return false;
+			const used=new Set([id,...sources.flatMap(source=>(source?.products||[]).map(item=>item?.id)),...((base?.products||[]).map(item=>item?.id)||[]),...((cloud.base?.products||[]).map(item=>item?.id)||[])]);
+			const productName=oldProduct?.name||sources.map(referenceName).find(Boolean),name=backupName(productName),safe=cloud.base?.products?.find(item=>item?.id!==id&&name&&backupName(item.name)===name);
+			const repairKey=cloud.workspace?`${cloud.workspace}|${id}`:id;
+			let replacement=cloud.productRepairs?.get(repairKey)||safe?.id;
+			if(!replacement){do{replacement=uid()}while(!replacement||used.has(replacement))}
+			if(replacement===id)return false;
+			if(!cloud.productRepairs)cloud.productRepairs=new Map();
+			cloud.productRepairs.set(repairKey,replacement);
+			const map=new Map([[id,replacement]]);
+			for(const source of new Set(sources)){
+				const hadReferences=references(source);
+				const repaired=rewriteProductIds(source,map);
+				Object.assign(source,repaired);
+				if(hadReferences&&Array.isArray(source.products)&&!source.products.some(item=>item?.id===replacement)){source.products.push({id:replacement,name:productName||safe?.name||'Товар'});if(!productName&&!safe?.name)console.warn('Recovered a delivery product without a name:',id)}
+			}
+			if(base&&Array.isArray(base.products))base.products=base.products.filter(item=>item?.id!==id);
+			if(cloud.base&&Array.isArray(cloud.base.products))cloud.base.products=cloud.base.products.filter(item=>item?.id!==id);
+			if(cloud.pending?.base&&Array.isArray(cloud.pending.base.products))cloud.pending.base.products=cloud.pending.base.products.filter(item=>item?.id!==id);
+			if(cloud.inflight?.pending?.base&&Array.isArray(cloud.inflight.pending.base.products))cloud.inflight.pending.base.products=cloud.inflight.pending.base.products.filter(item=>item?.id!==id);
+			if(cloud.ready){cloud.dirty=true;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;if(typeof clearStorageWarning==='function')clearStorageWarning();if(typeof persistLocal==='function')persistLocal(true)}
+			return true;
+		}
 		function remapBackup(imported,createId=uid,current={}){
 			const source=structuredClone(imported),stores=new Map(),products=new Map(),reports=new Map(),records=new Map(),reserved=new Set();
 			for(const key of ['archive','deliveryArchive']){const archive=source[key];if(archive?.packed&&typeof unpackArchive==='function'){const unpacked=unpackArchive(archive);source[key]={...archive,...unpacked,packed:false};if(archive.drafts)source[key].drafts=unpacked.deliveryDrafts;delete source[key].names;delete source[key].flags}}
