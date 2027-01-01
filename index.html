@@ -251,7 +251,7 @@
 					<div class="panel"><div class="panel-head"><h2>Общие настройки</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Язык</label><select id="setting-language"><option value="ru">Русский</option><option value="az">Азербайджанский</option><option value="en">Английский</option></select></div><div class="field"><label>Валюта</label><select id="setting-currency"><option value="AZN">Азербайджанский манат</option><option value="RUB">Российский рубль</option><option value="USD">Доллар США</option></select></div><label class="check"><input type="checkbox" id="setting-dark">Темная тема</label><label class="check"><input type="checkbox" id="setting-mono">Черно-белый режим печати</label></div></div>
 					<div class="panel"><div class="panel-head"><h2>Информация о пользователях</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Имя экспедитора</label><input id="setting-expeditor"></div><div class="field"><label>Имя поставщика</label><input id="setting-supplier"></div></div></div>
 					<div class="panel"><div class="panel-head"><h2>Управление данными</h2></div><div class="panel-body btn-row"><button class="btn btn-blue" id="export-data">Поделиться / скачать данные</button><label class="btn btn-green file-label">Импортировать файл<input type="file" id="import-data" class="import-file-input" accept=".json,application/json,text/json,.txt,text/plain,application/octet-stream"></label><div class="panel-note" id="import-status" role="status" aria-live="polite" style="flex-basis:100%"></div></div></div>
-					<div class="panel-note" id="app-version" style="text-align:center">1.0.9</div>
+					<div class="panel-note" id="app-version" style="text-align:center">1.0.15</div>
 				</section>
 			</main>
 		</div>
@@ -262,7 +262,7 @@
 		const KEY='hlebny-uchet-v1',STORAGE_VERSION=2;
 		const STORAGE={workspace:(user,workspace)=>`${KEY}:workspace:${user}:${workspace}`,active:user=>`${KEY}:active-workspace:${user}`,version:`${KEY}:version`};
 		// Bump this together with version.json when publishing a new application version.
-		const APP_VERSION='1.0.14';
+		const APP_VERSION='1.0.15';
 		const accountingDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Baku',year:'numeric',month:'2-digit',day:'2-digit'});
 		const today=()=>{const parts=Object.fromEntries(accountingDateFormat.formatToParts(new Date()).map(part=>[part.type,part.value]));return `${parts.year}-${parts.month}-${parts.day}`};
 		const defaults={products:[],stores:[],networkPrices:{},reports:[],loads:[],deliveryDrafts:[],debtTransactions:[],debtEntries:{},gifts:[],monthlySalesArchive:{},receiptMetadata:{},receivedInvoices:{},lastBackupAt:null,trips:['Утро','День','Вечер'],settings:{language:'ru',currency:'AZN',dark:true,monoPrint:false,expeditor:'Terlan',supplier:'Xirdalan zavod coreyi',deliveryHistoryLocked:true}};
@@ -282,7 +282,7 @@
 		function persistLocal(dirty=false){
 			const user=localUser(),workspace=cloud.workspace;if(!user||!workspace)return;
 			const prune=!dirty&&cloud.rowsConfirmed&&!cloud.localRetentionBlocked&&!cloud.offline&&!cloud.dirty&&!cloud.pending&&!cloud.sending&&!deliveryDirty;
-			const cached={workspace,user,version:cloud.version,dirty,isDeputy:cloud.isDeputy,access:cloud.access,state:prune?pruneLocalHistory(state):structuredClone(state),base:cloud.base?(prune?pruneLocalHistory(cloud.base):structuredClone(cloud.base)):null};
+			const stateToSave=structuredClone(state);cleanDeliveryState(stateToSave);const cached={workspace,user,version:cloud.version,dirty,isDeputy:cloud.isDeputy,access:cloud.access,state:prune?pruneLocalHistory(stateToSave):stateToSave,base:cloud.base?(prune?pruneLocalHistory(cloud.base):structuredClone(cloud.base)):null};
 			writeStorage(STORAGE.workspace(user,workspace),cached);writeStorage(STORAGE.active(user),workspace);
 		}
 		function pruneLocal(workspace=cloud.workspace){if(!workspace||!cloud.rowsConfirmed||cloud.localRetentionBlocked||cloud.dirty||cloud.pending||cloud.sending||deliveryDirty)return;try{persistLocal(false)}catch(error){console.error(error);toast(storageWords().cleanup)}}
@@ -567,6 +567,7 @@
 /* Paste this entire block immediately after the line "const $=id=>document.getElementById(id),uid=...;"
    and before the remaining application code. No external script or library is required. */
 const SUPABASE_URL='https://qyjimdveoghgjmxetilw.supabase.co';const SUPABASE_PUBLISHABLE_KEY='sb_publishable_sQzWhG1BPEr3qvb_PfWW4g_nDzX9VM-';
+function cleanDeliveryState(source){const isEmptyDelivery=report=>!report.product&&!report.productId&&(!Array.isArray(report.items)||!report.items.length);const beforeCount=source.reports.length;source.reports=(source.reports||[]).filter(r=>!isEmptyDelivery(r));if(beforeCount>source.reports.length)console.warn(`Cleaned ${beforeCount-source.reports.length} empty delivery records without product/items`);return source}
 const cloud={
   session:null, userId:null, workspace:null, version:0, base:null, isDeputy:false, access:{enabled:false,has_code:false}, ready:false, rowsConfirmed:false, localRetentionBlocked:false, queue:Promise.resolve(), pending:null, inflight:null, revision:0, savedRevision:0, failed:false, conflict:false, saveError:null, timer:null, autosaveTimer:null, autosaveDue:false, started:false, polling:null, sending:false, saving:false, exiting:false, exitGeneration:0, renderPending:false, dirty:false, offline:false, authMode:'login', signupEmail:'',
   key:'hlebny-supabase-auth-v1',
@@ -642,7 +643,7 @@ const cloud={
     return {...data,rowsConfirmed:true};
   },
   saveRows:(base,payload,version,keepalive=false)=>{
-    const changes=rowChanges(base,payload);
+    const cleaned=structuredClone(payload);cleanDeliveryState(cleaned);const changes=rowChanges(base,cleaned);
     if(!changes.length)return Promise.resolve({version});
     const body={changes,expected_version:version};
     return cloud.auth('/rest/v1/rpc/save_accounting_row_changes',{method:'POST',body,keepalive:keepalive&&JSON.stringify(body).length<60000});
@@ -1041,7 +1042,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 			return true;
 		}
 		function fillMissingDeliveryDetails(source,archive=emptyArchive()){const products=new Map((source.products||[]).map(product=>[product.id,product])),stores=new Map((source.stores||[]).map(store=>[store.id,store]));let changed=false;const fill=(items,store,date)=>{for(const item of items||[]){const product=products.get(item.productId);if(!product)continue;if(item.price==null||item.price===''){item.price=productPrice(store,product,date,source);changed=true}if(item.separate==null){item.separate=!!product.separate;changed=true}}};for(const report of [...(source.reports||[]),...(archive.reports||[])])fill(report.items,stores.get(report.storeId),report.date||today());for(const draft of [...(source.deliveryDrafts||[]),...(archive.deliveryDrafts||[])])fill(draft.items,stores.get(draft.key?.split('|')[0]),recordDate(draft)||today());return changed}
-		function removeEmptyReports(state){const hasItems=report=>Array.isArray(report.items)&&report.items.length>0;const beforeCount=state.reports.length;state.reports=state.reports.filter(hasItems);if(beforeCount>state.reports.length){console.warn(`Removed ${beforeCount-state.reports.length} empty reports without items`)}return state}
+		function removeEmptyReports(state){const hasItems=report=>(Array.isArray(report.items)&&report.items.length>0)||(report.product||report.productId);const beforeCount=state.reports.length;state.reports=state.reports.filter(hasItems);if(beforeCount>state.reports.length){console.warn(`Removed ${beforeCount-state.reports.length} empty reports without items and product`)}return state}
 		function soldQty(item){return (Number(item.issued)||0)-(Number(item.returned)||0)}
 		function resultProductLoads(date){
 			const entries=deliveryEntriesFor(date);
@@ -1578,7 +1579,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		}
 		function downloadSummaryPDF(){return reportDataReady().then(fresh=>{if(fresh)downloadSummaryData()})}
 		function downloadSummaryData(){try{const canvas=summaryCanvas(),encoded=canvas.toDataURL('image/jpeg',.94).split(',')[1],binary=atob(encoded),jpeg=new Uint8Array(binary.length);for(let index=0;index<binary.length;index++)jpeg[index]=binary.charCodeAt(index);const blob=pdfFromJpeg(jpeg,canvas.width,canvas.height,true,true,false,10,70,'A3'),url=URL.createObjectURL(blob),link=document.createElement('a'),filename=`svodka-${$('summary-date').value||today()}.pdf`;link.href=url;link.download=filename;link.style.display='none';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);toast('PDF сводки скачивается')}catch(error){console.error(error);toast('Не удалось создать PDF сводки')}}
-		function initialize(){setCalendarDate(today());selectedTrip=tripForDate(today());deliveryTrip=selectedTrip;selectedWarehouseTrip=selectedTrip;$('top-today').textContent=new Intl.DateTimeFormat(locale(),{weekday:'short',day:'numeric',month:'long'}).format(new Date());applySettings();renderBackupWarning();renderHome();renderProducts();renderStores();renderClients();renderWarehouse();renderSummary();renderResults();renderGifts();renderInvoices();renderReconciliation();restoreManualDrafts()}
+		function initialize(){cleanDeliveryState(state);setCalendarDate(today());selectedTrip=tripForDate(today());deliveryTrip=selectedTrip;selectedWarehouseTrip=selectedTrip;$('top-today').textContent=new Intl.DateTimeFormat(locale(),{weekday:'short',day:'numeric',month:'long'}).format(new Date());applySettings();renderBackupWarning();renderHome();renderProducts();renderStores();renderClients();renderWarehouse();renderSummary();renderResults();renderGifts();renderInvoices();renderReconciliation();restoreManualDrafts()}
 		state.products.forEach((p,i)=>{if(p.order==null)p.order=i});state.stores.forEach((s,i)=>{if(s.order==null)s.order=i});
 		state.trips=['Утро','День','Вечер'];
 		document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>navTo(b.dataset.view));$('menu-toggle').onclick=()=> $('sidebar').classList.toggle('open');
