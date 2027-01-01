@@ -251,7 +251,7 @@
 					<div class="panel"><div class="panel-head"><h2>Общие настройки</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Язык</label><select id="setting-language"><option value="ru">Русский</option><option value="az">Азербайджанский</option><option value="en">Английский</option></select></div><div class="field"><label>Валюта</label><select id="setting-currency"><option value="AZN">Азербайджанский манат</option><option value="RUB">Российский рубль</option><option value="USD">Доллар США</option></select></div><label class="check"><input type="checkbox" id="setting-dark">Темная тема</label><label class="check"><input type="checkbox" id="setting-mono">Черно-белый режим печати</label></div></div>
 					<div class="panel"><div class="panel-head"><h2>Информация о пользователях</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Имя экспедитора</label><input id="setting-expeditor"></div><div class="field"><label>Имя поставщика</label><input id="setting-supplier"></div></div></div>
 					<div class="panel"><div class="panel-head"><h2>Управление данными</h2></div><div class="panel-body btn-row"><button class="btn btn-blue" id="export-data">Поделиться / скачать данные</button><label class="btn btn-green file-label">Импортировать файл<input type="file" id="import-data" class="import-file-input" accept=".json,application/json,text/json,.txt,text/plain,application/octet-stream"></label><div class="panel-note" id="import-status" role="status" aria-live="polite" style="flex-basis:100%"></div></div></div>
-					<div class="panel-note" id="app-version" style="text-align:center">1.0.16</div>
+					<div class="panel-note" id="app-version" style="text-align:center">1.0.17</div>
 				</section>
 			</main>
 		</div>
@@ -262,7 +262,7 @@
 		const KEY='hlebny-uchet-v1',STORAGE_VERSION=2;
 		const STORAGE={workspace:(user,workspace)=>`${KEY}:workspace:${user}:${workspace}`,active:user=>`${KEY}:active-workspace:${user}`,version:`${KEY}:version`};
 		// Bump this together with version.json when publishing a new application version.
-		const APP_VERSION='1.0.16';
+		const APP_VERSION='1.0.17';
 		const accountingDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Baku',year:'numeric',month:'2-digit',day:'2-digit'});
 		const today=()=>{const parts=Object.fromEntries(accountingDateFormat.formatToParts(new Date()).map(part=>[part.type,part.value]));return `${parts.year}-${parts.month}-${parts.day}`};
 		const defaults={products:[],stores:[],networkPrices:{},reports:[],loads:[],deliveryDrafts:[],debtTransactions:[],debtEntries:{},gifts:[],monthlySalesArchive:{},receiptMetadata:{},receivedInvoices:{},lastBackupAt:null,trips:['Утро','День','Вечер'],settings:{language:'ru',currency:'AZN',dark:true,monoPrint:false,expeditor:'Terlan',supplier:'Xirdalan zavod coreyi',deliveryHistoryLocked:true}};
@@ -626,7 +626,7 @@ const cloud={
     const cached=readLocal();if(!cached)return false;
     cloud.userId=cached.user;cloud.workspace=cached.workspace;cloud.version=Number(cached.version)||0;cloud.base=cached.base?canonicalState(cached.base):null;cloud.isDeputy=!!cached.isDeputy;cloud.access=cached.access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=true;cloud.dirty=!!cached.dirty;
     state=canonicalState(cached.state);if(cloud.dirty){cloud.revision=1;cloud.savedRevision=0;cloud.pending={payload:cloud.snapshot(),base:cloud.base?structuredClone(cloud.base):null,workspace:cloud.workspace,version:cloud.version};cloud.scheduleAutosave()}
-    initialize();navTo('home');renderDeputy();$('cloud-login').classList.add('hidden');document.querySelector('.app').classList.remove('hidden');$('cloud-logout').classList.remove('hidden');
+    initialize();deleteBadDeliveryFromSupabase();navTo('home');renderDeputy();$('cloud-login').classList.add('hidden');document.querySelector('.app').classList.remove('hidden');$('cloud-logout').classList.remove('hidden');
     if(cloud.dirty)storageWarning();return true;
   },
   load:async()=>{
@@ -661,7 +661,7 @@ const cloud={
       else{
         cloud.workspace=data.workspace_id;cloud.isDeputy=!!data.is_deputy;cloud.access=data.own_access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=false;
         const merged=mergeAccountingState(base,remote,local);if(!equalState(state,merged)){state=merged;if(!initial||displayed)renderCloudState()}cloud.base=structuredClone(remote);cloud.version=version;cloud.dirty=true;
-        if(initial&&!displayed){initialize();navTo('home');renderDeputy()}
+        if(initial&&!displayed){initialize();deleteBadDeliveryFromSupabase();navTo('home');renderDeputy()}
         if(cloud.pending)cloud.pending={...cloud.pending,payload:cloud.snapshot(),base:structuredClone(remote)};
         else if(!cloud.sending)cloud.enqueue(false,true);
         persistLocal(true);
@@ -671,7 +671,7 @@ const cloud={
     if(initial||changed||revoked||version>cloud.version||!cloud.base){
       const reset=(initial&&!displayed)||changed||revoked,updated=!equalState(state,remote);
       state=remote;cloud.base=structuredClone(remote);cloud.version=version;
-      if(reset){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.revision=0;cloud.savedRevision=0;if(changed)cloud.dirty=false;if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}deliveryDirty=false;selectedStoreId='';$('delivery-screen').classList.add('hidden');$('client-list-screen').classList.remove('hidden');$('route-trip-selector').classList.add('hidden');document.querySelector('.topbar').classList.remove('clients-active');activeResultDates=[];rangeDraftDates=[];initialize();navTo('home')}
+      if(reset){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.revision=0;cloud.savedRevision=0;if(changed)cloud.dirty=false;if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}deliveryDirty=false;selectedStoreId='';$('delivery-screen').classList.add('hidden');$('client-list-screen').classList.remove('hidden');$('route-trip-selector').classList.add('hidden');document.querySelector('.topbar').classList.remove('clients-active');activeResultDates=[];rangeDraftDates=[];initialize();deleteBadDeliveryFromSupabase();navTo('home')}
       else if(updated)renderCloudState();
       initializeStorage();translatePage();
       if(loaded.archive||loaded.deliveryArchive||loaded.archivedReports||loaded.archivedDeliveryDrafts)cloud.enqueue(false,true);
@@ -1581,7 +1581,9 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		}
 		function downloadSummaryPDF(){return reportDataReady().then(fresh=>{if(fresh)downloadSummaryData()})}
 		function downloadSummaryData(){try{const canvas=summaryCanvas(),encoded=canvas.toDataURL('image/jpeg',.94).split(',')[1],binary=atob(encoded),jpeg=new Uint8Array(binary.length);for(let index=0;index<binary.length;index++)jpeg[index]=binary.charCodeAt(index);const blob=pdfFromJpeg(jpeg,canvas.width,canvas.height,true,true,false,10,70,'A3'),url=URL.createObjectURL(blob),link=document.createElement('a'),filename=`svodka-${$('summary-date').value||today()}.pdf`;link.href=url;link.download=filename;link.style.display='none';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);toast('PDF сводки скачивается')}catch(error){console.error(error);toast('Не удалось создать PDF сводки')}}
-		function initialize(){cleanDeliveryState(state);if(state.reports){state.reports=state.reports.filter(r=>r.id!=='2f836f83-72bc-469c-825d-5323fbae4bd1')}$('app-version-display').textContent='v'+APP_VERSION;setCalendarDate(today());selectedTrip=tripForDate(today());deliveryTrip=selectedTrip;selectedWarehouseTrip=selectedTrip;$('top-today').textContent=new Intl.DateTimeFormat(locale(),{weekday:'short',day:'numeric',month:'long'}).format(new Date());applySettings();renderBackupWarning();renderHome();renderProducts();renderStores();renderClients();renderWarehouse();renderSummary();renderResults();renderGifts();renderInvoices();renderReconciliation();restoreManualDrafts()}
+		function deleteBadDeliveries(state){const targetId='2f836f83-72bc-469c-825d-5323fbae4bd1';const isBad=r=>!r||!r.product&&!r.productId&&(!Array.isArray(r.items)||!r.items.length)||r.id===targetId||r.id?.includes?.(targetId);if(state.reports&&Array.isArray(state.reports)){const before=state.reports.length;state.reports=state.reports.filter(r=>{if(isBad(r)){console.log('deleted bad delivery',r.id||'unknown',JSON.stringify(r));return false}return true});if(before>state.reports.length){console.warn(`Deleted ${before-state.reports.length} bad delivery records`)}}return state}
+		function deleteBadDeliveryFromSupabase(){const targetId='2f836f83-72bc-469c-825d-5323fbae4bd1';if(!cloud.session||cloud.offline)return;(async()=>{try{const changes=[{type:'delete',table:'accounting_delivery',id:targetId}];await cloud.auth('/rest/v1/rpc/save_accounting_row_changes',{method:'POST',body:{changes,expected_version:cloud.version}});console.log('Deleted bad delivery from Supabase',targetId)}catch(error){console.warn('Could not delete bad delivery from Supabase:',error)}})()}
+		function initialize(){deleteBadDeliveries(state);cleanDeliveryState(state);$('app-version-display').textContent='v'+APP_VERSION;setCalendarDate(today());selectedTrip=tripForDate(today());deliveryTrip=selectedTrip;selectedWarehouseTrip=selectedTrip;$('top-today').textContent=new Intl.DateTimeFormat(locale(),{weekday:'short',day:'numeric',month:'long'}).format(new Date());applySettings();renderBackupWarning();renderHome();renderProducts();renderStores();renderClients();renderWarehouse();renderSummary();renderResults();renderGifts();renderInvoices();renderReconciliation();restoreManualDrafts()}
 		state.products.forEach((p,i)=>{if(p.order==null)p.order=i});state.stores.forEach((s,i)=>{if(s.order==null)s.order=i});
 		state.trips=['Утро','День','Вечер'];
 		document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>navTo(b.dataset.view));$('menu-toggle').onclick=()=> $('sidebar').classList.toggle('open');
