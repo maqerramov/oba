@@ -373,6 +373,7 @@
 			}
 			return result;
 		}
+		function isEmptyDeliveryReport(report){return report&&!report.product&&!report.productId&&(!Array.isArray(report.items)||!report.items.length)}
 		function mergeState(base,remote,local,field=''){
 			if(equalState(local,base))return remote;if(equalState(remote,base)||equalState(local,remote))return local;
 			if(local===undefined)return equalState(remote,base)?undefined:remote;if(remote===undefined)return equalState(local,base)?undefined:local;
@@ -380,7 +381,7 @@
 				const baseList=Array.isArray(base)?base:[],key=item=>recordKey(field,item),keyed=[...baseList,...remote,...local].every(item=>key(item)!==null);
 				if(!keyed)return local;
 				const oldMap=new Map(baseList.map(item=>[key(item),item])),remoteMap=new Map(remote.map(item=>[key(item),item])),localMap=new Map(local.map(item=>[key(item),item])),keys=new Set([...remoteMap.keys(),...localMap.keys(),...oldMap.keys()]),result=new Map();
-				for(const id of keys){const old=oldMap.get(id),server=remoteMap.get(id),mine=localMap.get(id);if(field==='deliveryDrafts'&&mine?.cleared&&!mine.items?.length&&!equalState(mine,old)){result.set(id,mine);continue}if(!mine){if(!server||equalState(server,old))continue;result.set(id,server);continue}if(!server){if(equalState(mine,old))continue;result.set(id,mine);continue}if(!old){result.set(id,mergeState({},server,mine,field));continue}result.set(id,mergeState(old,server,mine,field))}
+				for(const id of keys){const old=oldMap.get(id),server=remoteMap.get(id),mine=localMap.get(id);if(field==='deliveryDrafts'&&mine?.cleared&&!mine.items?.length&&!equalState(mine,old)){result.set(id,mine);continue}if(field==='reports'&&(isEmptyDeliveryReport(old)||isEmptyDeliveryReport(server)||isEmptyDeliveryReport(mine)))continue;if(!mine){if(!server||equalState(server,old))continue;result.set(id,server);continue}if(!server){if(equalState(mine,old))continue;result.set(id,mine);continue}if(!old){result.set(id,mergeState({},server,mine,field));continue}result.set(id,mergeState(old,server,mine,field))}
 				const order=local.map(key),oldOrder=baseList.map(key),remoteOrder=remote.map(key),ordered=equalState(order,oldOrder)?remoteOrder:order;
 				return [...ordered.filter(id=>result.has(id)).map(id=>result.get(id)),...[...result.entries()].filter(([id])=>!ordered.includes(id)).map(([,item])=>item)];
 			}
@@ -393,6 +394,7 @@
 			if(!old){for(const field of ['reports','deliveryDrafts','loads','products','stores','gifts','debtTransactions']){const keys=new Set((mine[field]||[]).map(item=>recordKey(field,item)));merged[field]=[...(mine[field]||[]),...(normalized[field]||[]).filter(item=>!keys.has(recordKey(field,item)))]}}
 			merged.debtEntries={...(normalized.debtEntries||{}),...(merged.debtEntries||{})};
 			merged.debtEntries=debtLedgerFor(merged);
+			cleanDeliveryState(merged);
 			return merged;
 		}
 		function renderCloudState(){
@@ -1630,7 +1632,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 			const input=event.currentTarget,file=input.files&&input.files[0],status=$('import-status');if(!file)return;if(status)status.textContent='';
 			if(!confirm('Подтвердите действие: заменить данные приложения данными из выбранного файла?')){input.value='';return}
 			try{
-				const imported=JSON.parse(String(await readBackupFile(file)).replace(/^\uFEFF/,'')),nextState=normalizeBackup(imported),previous=state;if(!downloadBackup(backupBlob(),`hlebny-uchet-before-import-${today()}.json`))throw new Error('backup failed');nextState.lastBackupAt=readLastBackup();nextState.settings.deliveryHistoryLocked=previous.settings.deliveryHistoryLocked!==false;state=nextState;if(imported.debtEntries==null)seedLegacyDebts(state.reports);
+				const imported=JSON.parse(String(await readBackupFile(file)).replace(/^\uFEFF/,'')),nextState=normalizeBackup(imported),previous=state;if(!downloadBackup(backupBlob(),`hlebny-uchet-before-import-${today()}.json`))throw new Error('backup failed');nextState.lastBackupAt=readLastBackup();nextState.settings.deliveryHistoryLocked=previous.settings.deliveryHistoryLocked!==false;state=mergeAccountingState(cloud.base||previous,previous,nextState);if(imported.debtEntries==null)seedLegacyDebts(state.reports);
 				try{persistState()}catch(error){console.error(error);state=previous;persistState();throw new Error('storage failed')}
 				initialize();navTo('home');const message=`Данные импортированы: ${state.stores.length} магазинов, ${state.products.length} продуктов, ${state.reports.length} отчетов`;if(status)status.textContent=message;toast(message);
 				if(cloud.ready){cloud.run();}
