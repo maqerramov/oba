@@ -258,7 +258,7 @@
 					<div class="panel"><div class="panel-head"><h2>Общие настройки</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Язык</label><select id="setting-language"><option value="ru">Русский</option><option value="az">Азербайджанский</option><option value="en">Английский</option></select></div><div class="field"><label>Валюта</label><select id="setting-currency"><option value="AZN">Азербайджанский манат</option><option value="RUB">Российский рубль</option><option value="USD">Доллар США</option></select></div><label class="check"><input type="checkbox" id="setting-dark">Темная тема</label><label class="check"><input type="checkbox" id="setting-mono">Черно-белый режим печати</label></div></div>
 					<div class="panel"><div class="panel-head"><h2>Информация о пользователях</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Имя экспедитора</label><input id="setting-expeditor"></div><div class="field"><label>Имя поставщика</label><input id="setting-supplier"></div></div></div>
 					<div class="panel"><div class="panel-head"><h2>Управление данными</h2></div><div class="panel-body btn-row"><button class="btn btn-blue" id="export-data">Поделиться / скачать данные</button><label class="btn btn-green file-label">Импортировать файл<input type="file" id="import-data" class="import-file-input" accept=".json,application/json,text/json,.txt,text/plain,application/octet-stream"></label><button class="btn btn-red" id="delete-bad-delivery" style="margin-top:8px">🗑️ Удалить битую поставку</button><div class="panel-note" id="import-status" role="status" aria-live="polite" style="flex-basis:100%"></div></div></div>
-					<div class="panel-note" id="app-version" style="text-align:center">1.0.28</div>
+					<div class="panel-note" id="app-version" style="text-align:center">1.0.29</div>
 				</section>
 			</main>
 		</div>
@@ -269,7 +269,7 @@
 		const KEY='hlebny-uchet-v1',STORAGE_VERSION=2;
 		const STORAGE={workspace:(user,workspace)=>`${KEY}:workspace:${user}:${workspace}`,active:user=>`${KEY}:active-workspace:${user}`,version:`${KEY}:version`};
 		// Bump this together with version.json when publishing a new application version.
-		const APP_VERSION='1.0.28';
+		const APP_VERSION='1.0.29';
 		const accountingDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Baku',year:'numeric',month:'2-digit',day:'2-digit'});
 		const today=()=>{const parts=Object.fromEntries(accountingDateFormat.formatToParts(new Date()).map(part=>[part.type,part.value]));return `${parts.year}-${parts.month}-${parts.day}`};
 		const defaults={products:[],stores:[],networkPrices:{},reports:[],loads:[],deliveryDrafts:[],debtTransactions:[],debtEntries:{},gifts:[],monthlySalesArchive:{},receiptMetadata:{},receivedInvoices:{},lastBackupAt:null,trips:['Утро','День','Вечер'],settings:{language:'ru',currency:'AZN',dark:true,monoPrint:false,expeditor:'Terlan',supplier:'Xirdalan zavod coreyi',deliveryHistoryLocked:true}};
@@ -316,11 +316,11 @@
 			for(const report of source.reports||[]){const key=debtReportKey(report);if(!key||reports.has(key))continue;reports.set(key,report);for(const alias of [report.id,key,historyKey(report,'reports')])if(alias)aliases.set(alias,key);const bucket=bucketKey(report.storeId,report.date,reportDebtAmount(report));if(bucket){if(!buckets.has(bucket))buckets.set(bucket,[]);buckets.get(bucket).push(key)}}
 			const entryReport=key=>{const clean=key.startsWith('entry:')?key.slice(6):key,parts=clean.split('|'),alias=parts.length>=3?`${parts[0]}|${parts[1]}|${deliveryTripLabel(parts[2])||parts[2]}`:clean;return aliases.get(clean)||aliases.get(alias)};
 			const exact=new Map();
-			for(const [key,entry] of raw){const report=entryReport(key);if(report){const current=exact.get(report);if(!current||key===reports.get(report).id)exact.set(report,{key,entry})}}
+			for(const [key,entry] of raw){const report=entryReport(key);if(report&&!(Number(entry?.amount)===0&&reportDebtAmount(reports.get(report))>0)){const current=exact.get(report);if(!current||key===reports.get(report).id)exact.set(report,{key,entry})}}
 			const put=(report,entry)=>{const key=reportKey(report);if(!key)return;entries[key]=entry;matched.add(debtReportKey(report))};
 			for(const [key,{entry}] of exact)put(reports.get(key),entry);
 			// Old backups can use a different report ID; match equal amounts only once per report.
-			for(const [key,entry] of raw){if(exact.has(entryReport(key)))continue;const store=entry?.storeId||entry?.store_id||entry?.shopId||entry?.shop_id,date=entry?.date,bucket=bucketKey(store,date,entry?.amount),candidates=buckets.get(bucket);if(candidates){const available=candidates.find(candidate=>!matched.has(candidate));if(available){put(reports.get(available),entry);continue}if(candidates.length)continue}entries[key]=entry}
+			for(const [key,entry] of raw){const exactReport=entryReport(key);if(exact.has(exactReport))continue;if(exactReport&&Number(entry?.amount)===0&&reportDebtAmount(reports.get(exactReport))>0)continue;const store=entry?.storeId||entry?.store_id||entry?.shopId||entry?.shop_id,date=entry?.date,bucket=bucketKey(store,date,entry?.amount),candidates=buckets.get(bucket);if(candidates){const available=candidates.find(candidate=>!matched.has(candidate));if(available){put(reports.get(available),entry);continue}if(candidates.length)continue}entries[key]=entry}
 			for(const [key,report] of reports){if(matched.has(key))continue;const amount=reportDebtAmount(report);if(amount)put(report,{storeId:report.storeId,date:report.date,amount})}
 			return entries;
 		}
@@ -1213,7 +1213,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		function giftWriteoffPaymentLabel(){return ({ru:'Списание пая из задолженности',az:'Payın borcdan silinməsi',en:'Gift write-off from debt'})[state.settings.language]||'Списание пая из задолженности'}
 		function debtAt(storeId,date=today()){
 			const dailyChanges=new Map(),store=storeById(storeId);const addChange=(day,amount)=>dailyChanges.set(day,(dailyChanges.get(day)||0)+amount);
-			for(const entry of Object.values(state.debtEntries))if(entry.storeId===storeId&&entry.date<=date&&entry.amount)addChange(entry.date,Number(entry.amount)||0);
+			for(const entry of Object.values(debtLedgerFor(state)))if(entry.storeId===storeId&&entry.date<=date&&entry.amount)addChange(entry.date,Number(entry.amount)||0);
 			for(const action of state.debtTransactions)if(action.storeId===storeId&&action.date<=date)addChange(action.date,action.type==='add'?Number(action.amount):-Number(action.amount));
 			return roundCurrency([...dailyChanges].sort((a,b)=>a[0].localeCompare(b[0])).reduce((balance,[,change])=>balance+change,Number(store?.openingDebt)||0));
 		}
@@ -1926,12 +1926,14 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 			result.gifts=mergeList(previous.gifts,imported.gifts,item=>item?.storeId&&item?.date&&item?.trip&&item?.productId?`${item.storeId}|${item.date}|${backupTrip(item.trip)}|${item.productId}`:item?.id);
 			const stores=new Set((imported.stores||[]).map(item=>item.id)),reportStores=new Map();
 			for(const report of [...(previous.reports||[]),...(imported.reports||[])]){if(report.id)reportStores.set(report.id,report.storeId);const key=backupReportKey(report);if(key)reportStores.set(key,report.storeId)}
-			const entryStore=(key,entry)=>{const clean=key?.startsWith('entry:')?key.slice(6):key;return entry?.storeId||reportStores.get(entry?.reportId)||reportStores.get(clean)||clean?.split('|')[0]};
-			const forStore=entry=>stores.has(entry?.storeId)||stores.has(reportStores.get(entry?.reportId));
+			const storeNames=new Set((imported.stores||[]).map(item=>backupName(item.name)).filter(Boolean)),previousStores=new Map((previous.stores||[]).map(item=>[item.id,backupName(item.name)]));
+			for(const report of previous.reports||[])if(report.storeId&&report.storeName&&!previousStores.has(report.storeId))previousStores.set(report.storeId,backupName(report.storeName));
+			const entryStore=(key,entry)=>{const clean=key?.startsWith('entry:')?key.slice(6):key;return entry?.storeId||entry?.store_id||entry?.shopId||entry?.shop_id||reportStores.get(entry?.reportId)||reportStores.get(clean)||clean?.split('|')[0]};
+			const forStore=entry=>{const id=entry?.storeId||entry?.store_id||entry?.shopId||entry?.shop_id||reportStores.get(entry?.reportId),name=backupName(entry?.storeName)||previousStores.get(id);return stores.has(id)||storeNames.has(name)};
 			if(Array.isArray(source.debtTransactions))result.debtTransactions=[...(previous.debtTransactions||[]).filter(item=>!forStore(item)),...(imported.debtTransactions||[])];
 			else result.debtTransactions=previous.debtTransactions||[];
 			if(source.debtEntries&&typeof source.debtEntries==='object'&&!Array.isArray(source.debtEntries)){
-				const entries=Object.entries(previous.debtEntries||{}).filter(([key,entry])=>!stores.has(entryStore(key,entry)));
+				const entries=Object.entries(previous.debtEntries||{}).filter(([key,entry])=>{const id=entryStore(key,entry);return !stores.has(id)&&!storeNames.has(backupName(entry?.storeName)||previousStores.get(id))});
 				result.debtEntries={...Object.fromEntries(entries),...(imported.debtEntries||{})};
 			}else result.debtEntries=previous.debtEntries||{};
 			if(source.networkPrices&&typeof source.networkPrices==='object')result.networkPrices={...(previous.networkPrices||{}),...(imported.networkPrices||{})};
