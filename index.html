@@ -157,6 +157,12 @@
 		#delivery-back-top:disabled{opacity:.5;cursor:default}
 		#delivery-screen .sticky-actions .payment-selected,#delivery-screen .sticky-actions .payment-unselected{filter:none}
 		#delivery-screen .sticky-actions .payment-unselected{background:#6b7280;border-color:#6b7280;color:#fff}
+		.topbar-tools{display:flex;gap:12px;align-items:center;flex:none}
+		.topbar-logout{min-height:34px;padding:6px 10px}
+		.home-account-actions{display:flex;justify-content:flex-end;margin:0 0 14px}
+		.home-account-actions .btn{min-height:40px}
+		@media(max-width:480px){#app-version-display{display:none}.topbar-tools{gap:6px}.topbar-logout{padding:6px 8px}.home-account-actions{justify-content:center}}
+		@media(max-width:360px){#top-today{display:none}}
 	</style>
 </head>
 <body>
@@ -179,16 +185,17 @@
 				<button data-view="invoices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5"/></svg><span data-i18n="nav_invoices">Фактуры</span><span id="invoice-badge" class="tag hidden">0</span></button>
 				<button data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.7-1.4-2.4 1.4-1.1a8 8 0 0 1 0-1.8L6.1 12l1.4-2.4 1.7.7a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1-.1 1.9Z"/></svg><span data-i18n="nav_settings">Настройки</span></button>
 			</nav>
-			<div class="sidebar-foot"><span class="status-dot"></span><span data-i18n="local_data">Данные в Supabase; без интернета — временно на устройстве</span><button id="cloud-logout" class="btn btn-gray cloud-logout hidden" type="button">Выйти</button></div>
+			<div class="sidebar-foot"><span class="status-dot"></span><span data-i18n="local_data">Данные в Supabase; без интернета — временно на устройстве</span><button id="cloud-logout" class="btn btn-gray cloud-logout hidden" type="button" data-cloud-logout data-i18n="logout">Выйти</button></div>
 		</aside>
 		<div class="workspace">
 			<div class="storage-warning hidden" id="storage-warning" role="alert"><span id="storage-warning-text"></span><button type="button" class="btn btn-gray" id="retry-storage">Повторить</button></div>
-			<header class="topbar"><div class="top-left"><button id="menu-toggle" class="menu-toggle" aria-label="Меню"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><button id="delivery-back-top" class="btn btn-gray" type="button" aria-label="Назад" disabled>← Назад</button><div class="tabs top-route-trips hidden" id="route-trip-selector" role="group" aria-label="Рейс"><button data-trip="Утро" type="button" aria-pressed="false">Утро</button><button data-trip="День" type="button" aria-pressed="false">День</button><button data-trip="Вечер" type="button" aria-pressed="false">Вечер</button></div><div class="crumb"><span class="crumb-prefix">Учет продукции / </span><span id="crumb-title">Главная</span></div></div><div style="display:flex;gap:12px;align-items:center"><span id="app-version-display" style="font-size:11px;color:var(--muted)"></span><div id="top-today" class="top-today"></div></div></header>
+			<header class="topbar"><div class="top-left"><button id="menu-toggle" class="menu-toggle" aria-label="Меню"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><button id="delivery-back-top" class="btn btn-gray" type="button" aria-label="Назад" disabled>← Назад</button><div class="tabs top-route-trips hidden" id="route-trip-selector" role="group" aria-label="Рейс"><button data-trip="Утро" type="button" aria-pressed="false">Утро</button><button data-trip="День" type="button" aria-pressed="false">День</button><button data-trip="Вечер" type="button" aria-pressed="false">Вечер</button></div><div class="crumb"><span class="crumb-prefix">Учет продукции / </span><span id="crumb-title">Главная</span></div></div><div class="topbar-tools"><span id="app-version-display" style="font-size:11px;color:var(--muted)"></span><div id="top-today" class="top-today"></div><button id="top-cloud-logout" class="btn btn-gray topbar-logout hidden" type="button" data-cloud-logout data-i18n="logout">Выйти</button></div></header>
 			<main class="main">
 				<div id="deputy-workspace" class="panel deputy-workspace hidden" role="status"><strong id="deputy-workspace-text"></strong><button id="deputy-return-top" class="btn btn-gray" type="button">Вернуться в свой аккаунт</button></div>
 				<section class="page active" id="view-home">
 					<div class="backup-warning hidden" data-backup-warning role="status"></div>
 					<div class="home-intro"><div class="eyebrow">Рабочее пространство</div><h1 data-i18n="home_title">Учет хлеба по магазинам</h1><p data-i18n="home_subtitle">Выберите раздел для работы с поставками, продажами и расчетами</p></div>
+					<div class="home-account-actions"><button id="home-cloud-logout" class="btn btn-gray hidden" type="button" data-cloud-logout data-i18n="logout">Выйти</button></div>
 					<div class="home-grid" id="home-grid"></div>
 				</section>
 				<section class="page" id="view-results">
@@ -251,7 +258,7 @@
 					<div class="panel"><div class="panel-head"><h2>Общие настройки</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Язык</label><select id="setting-language"><option value="ru">Русский</option><option value="az">Азербайджанский</option><option value="en">Английский</option></select></div><div class="field"><label>Валюта</label><select id="setting-currency"><option value="AZN">Азербайджанский манат</option><option value="RUB">Российский рубль</option><option value="USD">Доллар США</option></select></div><label class="check"><input type="checkbox" id="setting-dark">Темная тема</label><label class="check"><input type="checkbox" id="setting-mono">Черно-белый режим печати</label></div></div>
 					<div class="panel"><div class="panel-head"><h2>Информация о пользователях</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Имя экспедитора</label><input id="setting-expeditor"></div><div class="field"><label>Имя поставщика</label><input id="setting-supplier"></div></div></div>
 					<div class="panel"><div class="panel-head"><h2>Управление данными</h2></div><div class="panel-body btn-row"><button class="btn btn-blue" id="export-data">Поделиться / скачать данные</button><label class="btn btn-green file-label">Импортировать файл<input type="file" id="import-data" class="import-file-input" accept=".json,application/json,text/json,.txt,text/plain,application/octet-stream"></label><button class="btn btn-red" id="delete-bad-delivery" style="margin-top:8px">🗑️ Удалить битую поставку</button><div class="panel-note" id="import-status" role="status" aria-live="polite" style="flex-basis:100%"></div></div></div>
-					<div class="panel-note" id="app-version" style="text-align:center">1.0.26</div>
+					<div class="panel-note" id="app-version" style="text-align:center">1.0.27</div>
 				</section>
 			</main>
 		</div>
@@ -262,7 +269,7 @@
 		const KEY='hlebny-uchet-v1',STORAGE_VERSION=2;
 		const STORAGE={workspace:(user,workspace)=>`${KEY}:workspace:${user}:${workspace}`,active:user=>`${KEY}:active-workspace:${user}`,version:`${KEY}:version`};
 		// Bump this together with version.json when publishing a new application version.
-		const APP_VERSION='1.0.26';
+		const APP_VERSION='1.0.27';
 		const accountingDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Baku',year:'numeric',month:'2-digit',day:'2-digit'});
 		const today=()=>{const parts=Object.fromEntries(accountingDateFormat.formatToParts(new Date()).map(part=>[part.type,part.value]));return `${parts.year}-${parts.month}-${parts.day}`};
 		const defaults={products:[],stores:[],networkPrices:{},reports:[],loads:[],deliveryDrafts:[],debtTransactions:[],debtEntries:{},gifts:[],monthlySalesArchive:{},receiptMetadata:{},receivedInvoices:{},lastBackupAt:null,trips:['Утро','День','Вечер'],settings:{language:'ru',currency:'AZN',dark:true,monoPrint:false,expeditor:'Terlan',supplier:'Xirdalan zavod coreyi',deliveryHistoryLocked:true}};
@@ -282,7 +289,7 @@
 		function persistLocal(dirty=false){
 			const user=localUser(),workspace=cloud.workspace;if(!user||!workspace)return;
 			const prune=!dirty&&cloud.rowsConfirmed&&!cloud.localRetentionBlocked&&!cloud.offline&&!cloud.dirty&&!cloud.pending&&!cloud.sending&&!deliveryDirty;
-			const stateToSave=structuredClone(state);cleanDeliveryState(stateToSave);const cached={workspace,user,version:cloud.version,dirty,isDeputy:cloud.isDeputy,access:cloud.access,state:prune?pruneLocalHistory(stateToSave):stateToSave,base:cloud.base?(prune?pruneLocalHistory(cloud.base):structuredClone(cloud.base)):null};
+			const stateToSave=structuredClone(state);cleanDeliveryState(stateToSave);const cached={workspace,user,version:cloud.version,dirty,isDeputy:cloud.isDeputy,access:cloud.access,importSnapshot:!!cloud.pending?.importSnapshot,state:prune?pruneLocalHistory(stateToSave):stateToSave,base:cloud.base?(prune?pruneLocalHistory(cloud.base):structuredClone(cloud.base)):null};
 			writeStorage(STORAGE.workspace(user,workspace),cached);writeStorage(STORAGE.active(user),workspace);
 		}
 		function pruneLocal(workspace=cloud.workspace){if(!workspace||!cloud.rowsConfirmed||cloud.localRetentionBlocked||cloud.dirty||cloud.pending||cloud.sending||deliveryDirty)return;try{persistLocal(false)}catch(error){console.error(error);toast(storageWords().cleanup)}}
@@ -667,7 +674,7 @@ const cloud={
     if(cloud.autosaveTimer!==null){clearTimeout(cloud.autosaveTimer);cloud.autosaveTimer=null}cloud.autosaveDue=false;
     if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}deliveryDirty=false;
     state=normalizeState({});selectedStoreId='';invoiceDeliveryReturn=null;invoiceFilterStoreId='';warehouseDeliveryReturn=null;navigationHistory=[];$('delivery-screen').classList.add('hidden');$('client-list-screen').classList.remove('hidden');$('deputy-workspace').classList.add('hidden');
-    $('cloud-login').classList.remove('hidden');document.querySelector('.app').classList.add('hidden');$('cloud-logout').classList.add('hidden');cloud.showAuth('login');clearStorageWarning();
+    $('cloud-login').classList.remove('hidden');document.querySelector('.app').classList.add('hidden');setLogoutVisible(false);cloud.showAuth('login');clearStorageWarning();
   },
   login:async(email,password)=>{
     const session=await cloud.request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
@@ -697,8 +704,8 @@ const cloud={
   restoreLocal:()=>{
     const cached=readLocal();if(!cached)return false;
     cloud.userId=cached.user;cloud.workspace=cached.workspace;cloud.version=Number(cached.version)||0;cloud.base=cached.base?canonicalState(cached.base):null;cloud.isDeputy=!!cached.isDeputy;cloud.access=cached.access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=true;cloud.dirty=!!cached.dirty;
-    state=canonicalState(cached.state);if(cloud.dirty){cloud.revision=1;cloud.savedRevision=0;cloud.pending={payload:cloud.snapshot(),base:cloud.base?structuredClone(cloud.base):null,workspace:cloud.workspace,version:cloud.version};cloud.scheduleAutosave()}
-    initialize();navTo('home');renderDeputy();$('cloud-login').classList.add('hidden');document.querySelector('.app').classList.remove('hidden');$('cloud-logout').classList.remove('hidden');
+    state=canonicalState(cached.state);if(cloud.dirty){cloud.revision=1;cloud.savedRevision=0;cloud.pending={payload:cloud.snapshot(),base:cloud.base?structuredClone(cloud.base):null,workspace:cloud.workspace,version:cloud.version,importSnapshot:!!cached.importSnapshot};cloud.scheduleAutosave()}
+    initialize();navTo('home');renderDeputy();$('cloud-login').classList.add('hidden');document.querySelector('.app').classList.remove('hidden');setLogoutVisible(true);
     if(cloud.dirty)storageWarning();return true;
   },
   load:async()=>{
@@ -707,7 +714,7 @@ const cloud={
     const data=await cloud.workspaceData();
     if(!data||!data.workspace_id)throw new Error('Не удалось загрузить рабочее пространство.');
     cloud.apply(data,true);restoreVersionContext();
-    $('cloud-login').classList.add('hidden');document.querySelector('.app').classList.remove('hidden');$('cloud-logout').classList.remove('hidden');
+    $('cloud-login').classList.add('hidden');document.querySelector('.app').classList.remove('hidden');setLogoutVisible(true);
     $('cloud-login-status').textContent='';$('cloud-email').value='';$('cloud-password').value='';
   },
   workspaceData:async()=>{
@@ -776,7 +783,7 @@ const cloud={
       if(sameLocalState(local,remote)){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.dirty=false;cloud.savedRevision=cloud.revision;cloud.base=structuredClone(remote);cloud.version=version;cloud.clearAutosave()}
       else{
         cloud.workspace=data.workspace_id;cloud.isDeputy=!!data.is_deputy;cloud.access=data.own_access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=false;
-        const merged=mergeAccountingState(base,remote,local);if(!equalState(state,merged)){state=merged;if(!initial||displayed)renderCloudState()}cloud.base=structuredClone(remote);cloud.version=version;cloud.dirty=true;
+        const merged=(cloud.pending?.importSnapshot||cloud.inflight?.pending?.importSnapshot)?mergeImportedState(remote,local,local):mergeAccountingState(base,remote,local);if(!equalState(state,merged)){state=merged;if(!initial||displayed)renderCloudState()}cloud.base=structuredClone(remote);cloud.version=version;cloud.dirty=true;
         if(initial&&!displayed){initialize();navTo('home');renderDeputy()}
         if(cloud.pending)cloud.pending={...cloud.pending,payload:cloud.snapshot(),base:structuredClone(remote)};
         else if(!cloud.sending)cloud.enqueue(false,true);
@@ -887,11 +894,11 @@ const cloud={
     $('cloud-auth-switch').addEventListener('click',()=>cloud.showAuth(cloud.authMode==='login'?'signup':'login'));
     $('cloud-resend').addEventListener('click',async()=>{const button=$('cloud-resend'),status=$('cloud-login-status');button.disabled=true;try{await cloud.resend(cloud.signupEmail);status.textContent=authWords().resent;status.classList.add('auth-success')}catch(error){console.error(error);status.classList.remove('auth-success');status.textContent=error.message||authWords().signupFailed}finally{button.disabled=false}});
     cloud.showAuth('login');
-    $('cloud-logout').addEventListener('click',async()=>{
+    document.querySelectorAll('[data-cloud-logout]').forEach(button=>button.addEventListener('click',async()=>{
       try{await cloud.flush()}catch(error){toast(error.message);return}
       try{await cloud.auth('/auth/v1/logout',{method:'POST'})}catch(error){console.error(error);toast(error.message)}
       cloud.remember(null);cloud.lock();
-    });
+    }));
     setInterval(()=>{if(cloud.offline)cloud.poll()},10000);
     setInterval(()=>{if(document.visibilityState!=='hidden')cloud.poll()},120000);
     window.addEventListener('focus',()=>{if(document.visibilityState!=='hidden')cloud.poll()});
@@ -976,10 +983,10 @@ const cloud={
           if(cloud.exitGeneration!==exitGeneration)return;
           const remote=canonicalState(data.state),version=Number(data.version)||0;
           if(!base)base=structuredClone(remote);
-          const payload=mergeAccountingState(base,remote,pending.payload);
+          const payload=pending.importSnapshot?mergeImportedState(remote,pending.payload,pending.payload):mergeAccountingState(base,remote,pending.payload);
           const remoteChanged=!equalState(base,remote);
           cloud.version=version;cloud.base=structuredClone(remote);
-          if(remoteChanged){const merged=mergeAccountingState(base,remote,state);if(!equalState(state,merged)){state=merged;renderCloudState()}}
+          if(remoteChanged){const merged=pending.importSnapshot?mergeImportedState(remote,state,state):mergeAccountingState(base,remote,state);if(!equalState(state,merged)){state=merged;renderCloudState()}}
           if(remoteChanged&&cloud.pending)cloud.pending={...cloud.pending,payload:cloud.snapshot(),base:structuredClone(remote)};
           try{
             if(cloud.exitGeneration!==exitGeneration)return;
@@ -1028,9 +1035,9 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 			az:{loginTitle:'Çörək uçotuna giriş',signupTitle:'Çörək uçotunda qeydiyyat',login:'Daxil ol',signup:'Hesab yarat',create:'Hesab yarat',back:'Hesabınız var? Daxil olun',confirm:'Parolu təkrar edin',password:'Parol: ən azı 6 simvol',mismatch:'Parollar uyğun gəlmir.',signingIn:'Giriş…',signingUp:'Hesab yaradılır…',confirmation:'Hesab hələ yaradılmayıbsa, təsdiq məktubu göndərdik. Poçtu yoxlayın və linkə keçin. Hesab artıq varsa, daxil olun.',resent:'Məktub yenidən göndərildi. Poçtu yoxlayın.',resend:'Məktubu yenidən göndər',exists:'Bu email ilə hesab artıq var. Daxil olun.',email:'Düzgün email daxil edin.',unconfirmed:'Əvvəlcə məktubdakı linklə emaili təsdiqləyin.',disabled:'Supabase-də qeydiyyat söndürülüb. Tətbiqin sahibinə müraciət edin.',signupFailed:'Hesab yaratmaq mümkün olmadı.',loginFailed:'Daxil olmaq mümkün olmadı.'},
 			en:{loginTitle:'Sign in to Bread Accounting',signupTitle:'Create a Bread Accounting account',login:'Sign in',signup:'Create account',create:'Create account',back:'Already have an account? Sign in',confirm:'Repeat password',password:'Password: at least 6 characters',mismatch:'Passwords do not match.',signingIn:'Signing in…',signingUp:'Creating account…',confirmation:'If the account does not exist yet, we sent a confirmation email. Check your inbox and follow the link. If the account already exists, sign in.',resent:'The email was sent again. Check your inbox.',resend:'Send email again',exists:'An account with this email already exists. Sign in.',email:'Enter a valid email address.',unconfirmed:'Confirm your email using the link in the message first.',disabled:'Registration is disabled in Supabase. Contact the app owner.',signupFailed:'Could not create the account.',loginFailed:'Could not sign in.'}
 		})[state.settings.language]||{}}
-		Object.assign(fixedWords.ru,{nav_deputy:'Заместитель',page_deputy:'Заместитель',deputy_intro:'Доступ к учёту владельца по коду. Ваши собственные данные остаются отдельными.',deputy_owner:'Доступ к моему учёту',deputy_owner_code:'Код для заместителя',deputy_allow:'Разрешить',deputy_forbid:'Запретить',deputy_connect:'Войти в учёт владельца',deputy_enter_code:'Код, который сообщил владелец',deputy_join:'Войти по коду',deputy_leave:'Вернуться в свой аккаунт'});
-		Object.assign(fixedWords.az,{nav_deputy:'Əvəzedici',page_deputy:'Əvəzedici',deputy_intro:'Kod ilə sahibin uçotuna giriş. Şəxsi məlumatlarınız ayrıca qalır.',deputy_owner:'Mənim uçotuma giriş',deputy_owner_code:'Əvəzedici üçün kod',deputy_allow:'İcazə ver',deputy_forbid:'Qadağan et',deputy_connect:'Sahibin uçotuna daxil ol',deputy_enter_code:'Sahibin verdiyi kod',deputy_join:'Kod ilə daxil ol',deputy_leave:'Öz hesabıma qayıt'});
-		Object.assign(fixedWords.en,{nav_deputy:'Deputy',page_deputy:'Deputy',deputy_intro:'Access the owner’s workspace with a code. Your own data stays separate.',deputy_owner:'Access to my workspace',deputy_owner_code:'Code for the deputy',deputy_allow:'Allow',deputy_forbid:'Revoke',deputy_connect:'Enter the owner’s workspace',deputy_enter_code:'Code provided by the owner',deputy_join:'Enter with code',deputy_leave:'Return to my account'});
+		Object.assign(fixedWords.ru,{logout:'Выйти',nav_deputy:'Заместитель',page_deputy:'Заместитель',deputy_intro:'Доступ к учёту владельца по коду. Ваши собственные данные остаются отдельными.',deputy_owner:'Доступ к моему учёту',deputy_owner_code:'Код для заместителя',deputy_allow:'Разрешить',deputy_forbid:'Запретить',deputy_connect:'Войти в учёт владельца',deputy_enter_code:'Код, который сообщил владелец',deputy_join:'Войти по коду',deputy_leave:'Вернуться в свой аккаунт'});
+		Object.assign(fixedWords.az,{logout:'Çıxış',nav_deputy:'Əvəzedici',page_deputy:'Əvəzedici',deputy_intro:'Kod ilə sahibin uçotuna giriş. Şəxsi məlumatlarınız ayrıca qalır.',deputy_owner:'Mənim uçotuma giriş',deputy_owner_code:'Əvəzedici üçün kod',deputy_allow:'İcazə ver',deputy_forbid:'Qadağan et',deputy_connect:'Sahibin uçotuna daxil ol',deputy_enter_code:'Sahibin verdiyi kod',deputy_join:'Kod ilə daxil ol',deputy_leave:'Öz hesabıma qayıt'});
+		Object.assign(fixedWords.en,{logout:'Sign out',nav_deputy:'Deputy',page_deputy:'Deputy',deputy_intro:'Access the owner’s workspace with a code. Your own data stays separate.',deputy_owner:'Access to my workspace',deputy_owner_code:'Code for the deputy',deputy_allow:'Allow',deputy_forbid:'Revoke',deputy_connect:'Enter the owner’s workspace',deputy_enter_code:'Code provided by the owner',deputy_join:'Enter with code',deputy_leave:'Return to my account'});
 		function deputyWords(){return ({
 			ru:{enabled:'Доступ разрешён. Сообщите код заместителю.',disabled:'Доступ запрещён.',reuse:'Код уже задан. Оставьте поле пустым, чтобы разрешить доступ с прежним кодом.',own:'Вы в своём аккаунте. Чтобы работать в учёте владельца, введите его код.',connected:'Вы работаете в учёте владельца. Все изменения сохраняются в его аккаунте.',revoked:'Владелец запретил доступ. Вы вернулись в свой аккаунт.',left:'Вы вернулись в свой аккаунт.',returnLabel:'Вернуться в свой аккаунт',invalid:'Код должен содержать от 8 до 128 символов.',conflict:'Данные изменились в другом окне. Нажмите «Повторить», чтобы обновить их.',discard:'Обновить данные с сервера? Несохранённые изменения в этом окне будут заменены.',codeHint:'Не менее 8 символов'},
 			az:{enabled:'Giriş icazəsi verilib. Kodu əvəzediciyə bildirin.',disabled:'Giriş qadağan edilib.',reuse:'Kod artıq təyin olunub. Əvvəlki kodla girişə icazə vermək üçün sahəni boş buraxın.',own:'Öz hesabınızdasınız. Sahibin uçotunda işləmək üçün onun kodunu daxil edin.',connected:'Sahibin uçotunda işləyirsiniz. Bütün dəyişikliklər onun hesabında saxlanılır.',revoked:'Sahib girişi qadağan etdi. Öz hesabınıza qayıtdınız.',left:'Öz hesabınıza qayıtdınız.',returnLabel:'Öz hesabıma qayıt',invalid:'Kod 8–128 simvoldan ibarət olmalıdır.',conflict:'Məlumatlar başqa pəncərədə dəyişib. Yeniləmək üçün «Təkrar et» düyməsini basın.',discard:'Məlumatlar serverdən yenilənsin? Bu pəncərədə saxlanmamış dəyişikliklər əvəz olunacaq.',codeHint:'Ən azı 8 simvol'},
@@ -1233,6 +1240,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		function allDebt(date){return roundCurrency(state.stores.reduce((sum,store)=>sum+Math.max(0,debtAt(store.id,date)),0))}
 		function refreshDebtViews(storeId,date){const deliveryVisible=!$('delivery-screen').classList.contains('hidden')&&selectedStoreId===storeId;renderClients();renderStores();renderResults();renderSummary();if(deliveryVisible){renderDelivery();renderDeliveryDebtStatus()}}
 		function formatUnits(n){return `${Number(n)||0} шт.`}
+		function setLogoutVisible(visible){document.querySelectorAll('[data-cloud-logout]').forEach(button=>button.classList.toggle('hidden',!visible))}
 		function applySettings(){document.body.classList.toggle('light',!state.settings.dark);document.documentElement.lang=state.settings.language==='az'?'az':state.settings.language==='en'?'en':'ru';document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=tr(el.dataset.i18n));$('app-version').textContent=APP_VERSION;renderBackButton();$('setting-language').value=state.settings.language;$('setting-currency').value=state.settings.currency;$('setting-dark').checked=!!state.settings.dark;$('setting-mono').checked=!!state.settings.monoPrint;for(const [id,key] of [['setting-expeditor','expeditor'],['setting-supplier','supplier'],['summary-supplier','supplier']])if(document.activeElement!==$(id)&&Date.now()-Number($(id).dataset.editAt||0)>=2000)$(id).value=state.settings[key]||'';$('range-description').textContent=resultsRangeDescription();$('range-toggle').title=tr('results_select_period');$('range-opener').setAttribute('aria-expanded',String(!$('range-fields').classList.contains('hidden')));renderRangeCalendar();document.body.classList.toggle('mono-print',!!state.settings.monoPrint);renderBackupWarning();renderHistoryControl();if(storageFailure)storageWarning(storageFailure);translatePage()}
 		function pageTitle(view){const keys={home:'page_home',results:'page_results',stores:'page_stores',clients:'page_clients',deputy:'page_deputy',products:'page_products',warehouse:'page_warehouse',summary:'page_summary',reconciliation:'page_reconciliation',gifts:'page_gifts',invoices:'page_invoices',settings:'page_settings'};return tr(keys[view]||view)}
 		function renderBackButton(){const button=$('delivery-back-top'),label=({ru:'Назад',az:'Geri',en:'Back'})[state.settings.language]||'Назад';button.textContent=`← ${label}`;button.setAttribute('aria-label',label);button.disabled=activeView==='home'}
@@ -1980,7 +1988,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 			if(!confirm('Подтвердите действие: заменить данные приложения данными из выбранного файла?')){input.value='';return}
 			try{
 				const imported=JSON.parse(String(await readBackupFile(file)).replace(/^\uFEFF/,'')),nextState=normalizeBackup(imported),previous=state;if(!downloadBackup(backupBlob(),`hlebny-uchet-before-import-${today()}.json`))throw new Error('backup failed');nextState.lastBackupAt=readLastBackup();nextState.settings.deliveryHistoryLocked=previous.settings.deliveryHistoryLocked!==false;state=mergeImportedState(previous,nextState,imported);if(imported.debtEntries==null)seedLegacyDebts(nextState.reports);
-				try{persistState()}catch(error){console.error(error);state=previous;persistState();throw new Error('storage failed')}
+				try{persistState();if(cloud.pending)cloud.pending={...cloud.pending,importSnapshot:true};if(cloud.ready)persistLocal(true)}catch(error){console.error(error);state=previous;persistState();throw new Error('storage failed')}
 				initialize();navTo('home');const message=`Данные импортированы: ${state.stores.length} магазинов, ${state.products.length} продуктов, ${state.reports.length} отчетов`;if(status)status.textContent=message;toast(message);
 				if(cloud.ready){cloud.run();}
 			}catch(error){
