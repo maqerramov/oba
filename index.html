@@ -251,7 +251,7 @@
 					<div class="panel"><div class="panel-head"><h2>Общие настройки</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Язык</label><select id="setting-language"><option value="ru">Русский</option><option value="az">Азербайджанский</option><option value="en">Английский</option></select></div><div class="field"><label>Валюта</label><select id="setting-currency"><option value="AZN">Азербайджанский манат</option><option value="RUB">Российский рубль</option><option value="USD">Доллар США</option></select></div><label class="check"><input type="checkbox" id="setting-dark">Темная тема</label><label class="check"><input type="checkbox" id="setting-mono">Черно-белый режим печати</label></div></div>
 					<div class="panel"><div class="panel-head"><h2>Информация о пользователях</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Имя экспедитора</label><input id="setting-expeditor"></div><div class="field"><label>Имя поставщика</label><input id="setting-supplier"></div></div></div>
 					<div class="panel"><div class="panel-head"><h2>Управление данными</h2></div><div class="panel-body btn-row"><button class="btn btn-blue" id="export-data">Поделиться / скачать данные</button><label class="btn btn-green file-label">Импортировать файл<input type="file" id="import-data" class="import-file-input" accept=".json,application/json,text/json,.txt,text/plain,application/octet-stream"></label><button class="btn btn-red" id="delete-bad-delivery" style="margin-top:8px">🗑️ Удалить битую поставку</button><div class="panel-note" id="import-status" role="status" aria-live="polite" style="flex-basis:100%"></div></div></div>
-					<div class="panel-note" id="app-version" style="text-align:center">1.0.20</div>
+					<div class="panel-note" id="app-version" style="text-align:center">1.0.21</div>
 				</section>
 			</main>
 		</div>
@@ -262,7 +262,7 @@
 		const KEY='hlebny-uchet-v1',STORAGE_VERSION=2;
 		const STORAGE={workspace:(user,workspace)=>`${KEY}:workspace:${user}:${workspace}`,active:user=>`${KEY}:active-workspace:${user}`,version:`${KEY}:version`};
 		// Bump this together with version.json when publishing a new application version.
-		const APP_VERSION='1.0.20';
+		const APP_VERSION='1.0.21';
 		const accountingDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Baku',year:'numeric',month:'2-digit',day:'2-digit'});
 		const today=()=>{const parts=Object.fromEntries(accountingDateFormat.formatToParts(new Date()).map(part=>[part.type,part.value]));return `${parts.year}-${parts.month}-${parts.day}`};
 		const defaults={products:[],stores:[],networkPrices:{},reports:[],loads:[],deliveryDrafts:[],debtTransactions:[],debtEntries:{},gifts:[],monthlySalesArchive:{},receiptMetadata:{},receivedInvoices:{},lastBackupAt:null,trips:['Утро','День','Вечер'],settings:{language:'ru',currency:'AZN',dark:true,monoPrint:false,expeditor:'Terlan',supplier:'Xirdalan zavod coreyi',deliveryHistoryLocked:true}};
@@ -352,16 +352,29 @@
 			delete normalized.period;delete normalized.trip_number;
 			return normalized;
 		}
+		function deliveryProductId(record){
+			if(!record||typeof record!=='object')return null;
+			for(const value of [record.product_id,record.productId,typeof record.product==='string'?record.product:record.product?.id]){
+				if(typeof value==='string'&&value.trim()||typeof value==='number'&&Number.isFinite(value))return value;
+			}
+			return null;
+		}
+		function deliveryHasProduct(record){
+			return !!(deliveryProductId(record)||Array.isArray(record?.items)&&record.items.some(item=>deliveryProductId(item)));
+		}
+		function deliveryIsArchived(report){
+			return !!(report?.itemsArchived||report?.archivedTotal!=null||report?.archiveDisplayTotal!=null);
+		}
 		function deliveryOutbound(record){
 			const trip=deliveryRecordTrip(record),period=deliveryPeriod(trip);
 			if(!period)return record;
-			return {...record,period,trip_number:deliveryTripNumber(trip),...(Object.hasOwn(record,'trip')?{trip:period}:{})};
+			const productId=deliveryProductId(record),items=Array.isArray(record.items)?record.items.map(item=>{const id=deliveryProductId(item);return id&&!item?.productId&&!item?.product_id?{...item,productId:id}:item}):record.items;
+			return {...record,period,trip_number:deliveryTripNumber(trip),...(Object.hasOwn(record,'trip')?{trip:period}:{}),...(productId&&!record.productId&&!record.product_id?{productId}:{}),...(items!==record.items?{items}:{})};
 		}
 		function badDeliveryReasons(record,isDraft=false,validTrips=new Set(defaults.trips)){
 			if(!record||typeof record!=='object')return ['invalid record'];
-			const targetId='2f836f83-72bc-469c-825d-5323fbae4bd1',reasons=[];
-			if(record.id===targetId||record.id?.includes?.(targetId))reasons.push('targetId');
-			if(!isDraft&&!record.product&&!record.productId&&(!Array.isArray(record.items)||!record.items.length))reasons.push('no product/items');
+			const reasons=[];
+			if(!isDraft&&!deliveryHasProduct(record)&&!deliveryIsArchived(record))reasons.push('no product/items');
 			const trip=deliveryRecordTrip(record),label=deliveryTripLabel(trip);
 			if(!label||!validTrips.has(label))reasons.push(`invalid trip: ${trip}`);
 			const date=record.date||(typeof record.key==='string'?record.key.split('|')[1]:null);
@@ -418,15 +431,22 @@
 			}
 			return result;
 		}
-		function isEmptyDeliveryReport(report){return report&&!report.product&&!report.productId&&(!Array.isArray(report.items)||!report.items.length)}
+		function isEmptyDeliveryReport(report){return report&&!deliveryHasProduct(report)&&!deliveryIsArchived(report)}
 		function mergeState(base,remote,local,field=''){
-			if(equalState(local,base))return remote;if(equalState(remote,base)||equalState(local,remote))return local;
+			if(equalState(local,base)){
+				if((field==='deliveryDrafts'||field==='reports')&&Array.isArray(local)&&Array.isArray(remote)){
+					const keys=new Set(remote.map(record=>recordKey(field,record))),retained=local.filter(record=>!keys.has(recordKey(field,record))&&!deliveryHasProduct(record)&&(field==='deliveryDrafts'?record?.cleared:deliveryIsArchived(record)));
+					if(retained.length)return [...remote,...retained];
+				}
+				return remote;
+			}
+			if(equalState(remote,base)||equalState(local,remote))return local;
 			if(local===undefined)return equalState(remote,base)?undefined:remote;if(remote===undefined)return equalState(local,base)?undefined:local;
 			if(Array.isArray(base||remote||local)&&Array.isArray(remote)&&Array.isArray(local)){
 				const baseList=Array.isArray(base)?base:[],key=item=>recordKey(field,item),keyed=[...baseList,...remote,...local].every(item=>key(item)!==null);
 				if(!keyed)return local;
 				const oldMap=new Map(baseList.map(item=>[key(item),item])),remoteMap=new Map(remote.map(item=>[key(item),item])),localMap=new Map(local.map(item=>[key(item),item])),keys=new Set([...remoteMap.keys(),...localMap.keys(),...oldMap.keys()]),result=new Map();
-				for(const id of keys){const old=oldMap.get(id),server=remoteMap.get(id),mine=localMap.get(id);if(field==='deliveryDrafts'&&mine?.cleared&&!mine.items?.length&&!equalState(mine,old)){result.set(id,mine);continue}if(field==='reports'&&(isEmptyDeliveryReport(old)||isEmptyDeliveryReport(server)||isEmptyDeliveryReport(mine)))continue;if(!mine){if(!server||equalState(server,old))continue;result.set(id,server);continue}if(!server){if(equalState(mine,old))continue;result.set(id,mine);continue}if(!old){result.set(id,mergeState({},server,mine,field));continue}result.set(id,mergeState(old,server,mine,field))}
+				for(const id of keys){const old=oldMap.get(id),server=remoteMap.get(id),mine=localMap.get(id);if(field==='deliveryDrafts'&&mine?.cleared&&!deliveryHasProduct(mine)&&(!server||!equalState(mine,old))){result.set(id,mine);continue}if(field==='reports'&&(isEmptyDeliveryReport(old)||isEmptyDeliveryReport(server)||isEmptyDeliveryReport(mine)))continue;if(!mine){if(!server||equalState(server,old))continue;result.set(id,server);continue}if(!server){if(equalState(mine,old))continue;result.set(id,mine);continue}if(!old){result.set(id,mergeState({},server,mine,field));continue}result.set(id,mergeState(old,server,mine,field))}
 				const order=local.map(key),oldOrder=baseList.map(key),remoteOrder=remote.map(key),ordered=equalState(order,oldOrder)?remoteOrder:order;
 				return [...ordered.filter(id=>result.has(id)).map(id=>result.get(id)),...[...result.entries()].filter(([id])=>!ordered.includes(id)).map(([,item])=>item)];
 			}
@@ -614,7 +634,7 @@
 /* Paste this entire block immediately after the line "const $=id=>document.getElementById(id),uid=...;"
    and before the remaining application code. No external script or library is required. */
 const SUPABASE_URL='https://qyjimdveoghgjmxetilw.supabase.co';const SUPABASE_PUBLISHABLE_KEY='sb_publishable_sQzWhG1BPEr3qvb_PfWW4g_nDzX9VM-';
-function cleanDeliveryState(source){const isEmptyDelivery=report=>!report.product&&!report.productId&&(!Array.isArray(report.items)||!report.items.length);const beforeCount=(source.reports||[]).length;source.reports=(source.reports||[]).filter(r=>!isEmptyDelivery(r));if(beforeCount>source.reports.length)console.warn(`Cleaned ${beforeCount-source.reports.length} empty delivery records without product/items`);return source}
+function cleanDeliveryState(source){const beforeCount=(source.reports||[]).length;source.reports=(source.reports||[]).filter(r=>!isEmptyDeliveryReport(r));if(beforeCount>source.reports.length)console.warn(`Cleaned ${beforeCount-source.reports.length} empty delivery records without product/items`);return source}
 const cloud={
   session:null, userId:null, workspace:null, version:0, base:null, isDeputy:false, access:{enabled:false,has_code:false}, ready:false, rowsConfirmed:false, localRetentionBlocked:false, queue:Promise.resolve(), pending:null, inflight:null, revision:0, savedRevision:0, failed:false, conflict:false, saveError:null, timer:null, autosaveTimer:null, autosaveDue:false, started:false, polling:null, sending:false, saving:false, exiting:false, exitGeneration:0, renderPending:false, dirty:false, offline:false, authMode:'login', signupEmail:'',
   key:'hlebny-supabase-auth-v1',
@@ -671,7 +691,7 @@ const cloud={
     const cached=readLocal();if(!cached)return false;
     cloud.userId=cached.user;cloud.workspace=cached.workspace;cloud.version=Number(cached.version)||0;cloud.base=cached.base?canonicalState(cached.base):null;cloud.isDeputy=!!cached.isDeputy;cloud.access=cached.access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=true;cloud.dirty=!!cached.dirty;
     state=canonicalState(cached.state);if(cloud.dirty){cloud.revision=1;cloud.savedRevision=0;cloud.pending={payload:cloud.snapshot(),base:cloud.base?structuredClone(cloud.base):null,workspace:cloud.workspace,version:cloud.version};cloud.scheduleAutosave()}
-    initialize();deleteBadDeliveryFromSupabase();navTo('home');renderDeputy();$('cloud-login').classList.add('hidden');document.querySelector('.app').classList.remove('hidden');$('cloud-logout').classList.remove('hidden');
+    initialize();navTo('home');renderDeputy();$('cloud-login').classList.add('hidden');document.querySelector('.app').classList.remove('hidden');$('cloud-logout').classList.remove('hidden');
     if(cloud.dirty)storageWarning();return true;
   },
   load:async()=>{
@@ -709,9 +729,20 @@ const cloud={
       }
       cleaned.reports=filtered;
     }
-    cleanDeliveryState(cleaned);const changes=rowChanges(base,cleaned);
-    for(const change of changes){
+    cleanDeliveryState(cleaned);
+    const previous=base?structuredClone(base):base;
+    if(previous)cleanDeliveryState(previous);
+    const changes=rowChanges(previous,cleaned),deliveries=deliveryRows(cleaned);
+    for(let index=changes.length-1;index>=0;index--){
+      const change=changes[index];
       if(change.table!=='deliveries'||!change.value)continue;
+      if(change.value.draft&&!deliveryHasProduct(change.value.draft)){
+        const report=deliveries.get(change.id)?.report;
+        if(report&&deliveryHasProduct(report))change.value.report=report;
+        else{console.warn('Skipped empty delivery draft without a product:',change.id);delete change.value.draft}
+      }
+      if(change.value.report&&!deliveryHasProduct(change.value.report)){console.warn('Skipped delivery report without a product:',change.id);delete change.value.report}
+      if(!Object.keys(change.value).length){changes.splice(index,1);continue}
       for(const field of ['report','draft']){
         const record=change.value[field];
         if(!record)continue;
@@ -735,7 +766,7 @@ const cloud={
       else{
         cloud.workspace=data.workspace_id;cloud.isDeputy=!!data.is_deputy;cloud.access=data.own_access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=false;
         const merged=mergeAccountingState(base,remote,local);if(!equalState(state,merged)){state=merged;if(!initial||displayed)renderCloudState()}cloud.base=structuredClone(remote);cloud.version=version;cloud.dirty=true;
-        if(initial&&!displayed){initialize();deleteBadDeliveryFromSupabase();navTo('home');renderDeputy()}
+        if(initial&&!displayed){initialize();navTo('home');renderDeputy()}
         if(cloud.pending)cloud.pending={...cloud.pending,payload:cloud.snapshot(),base:structuredClone(remote)};
         else if(!cloud.sending)cloud.enqueue(false,true);
         persistLocal(true);
@@ -745,7 +776,7 @@ const cloud={
     if(initial||changed||revoked||version>cloud.version||!cloud.base){
       const reset=(initial&&!displayed)||changed||revoked,updated=!equalState(state,remote);
       state=remote;cloud.base=structuredClone(remote);cloud.version=version;
-      if(reset){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.revision=0;cloud.savedRevision=0;if(changed)cloud.dirty=false;if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}deliveryDirty=false;selectedStoreId='';$('delivery-screen').classList.add('hidden');$('client-list-screen').classList.remove('hidden');$('route-trip-selector').classList.add('hidden');document.querySelector('.topbar').classList.remove('clients-active');activeResultDates=[];rangeDraftDates=[];initialize();deleteBadDeliveryFromSupabase();navTo('home')}
+      if(reset){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.revision=0;cloud.savedRevision=0;if(changed)cloud.dirty=false;if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}deliveryDirty=false;selectedStoreId='';$('delivery-screen').classList.add('hidden');$('client-list-screen').classList.remove('hidden');$('route-trip-selector').classList.add('hidden');document.querySelector('.topbar').classList.remove('clients-active');activeResultDates=[];rangeDraftDates=[];initialize();navTo('home')}
       else if(updated)renderCloudState();
       initializeStorage();translatePage();
       if(loaded.archive||loaded.deliveryArchive||loaded.archivedReports||loaded.archivedDeliveryDrafts)cloud.enqueue(false,true);
@@ -1118,7 +1149,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 			return true;
 		}
 		function fillMissingDeliveryDetails(source,archive=emptyArchive()){const products=new Map((source.products||[]).map(product=>[product.id,product])),stores=new Map((source.stores||[]).map(store=>[store.id,store]));let changed=false;const fill=(items,store,date)=>{for(const item of items||[]){const product=products.get(item.productId);if(!product)continue;if(item.price==null||item.price===''){item.price=productPrice(store,product,date,source);changed=true}if(item.separate==null){item.separate=!!product.separate;changed=true}}};for(const report of [...(source.reports||[]),...(archive.reports||[])])fill(report.items,stores.get(report.storeId),report.date||today());for(const draft of [...(source.deliveryDrafts||[]),...(archive.deliveryDrafts||[])])fill(draft.items,stores.get(draft.key?.split('|')[0]),recordDate(draft)||today());return changed}
-		function removeEmptyReports(state){const hasItems=report=>(Array.isArray(report.items)&&report.items.length>0)||(report.product||report.productId);const beforeCount=state.reports.length;state.reports=state.reports.filter(hasItems);if(beforeCount>state.reports.length){console.warn(`Removed ${beforeCount-state.reports.length} empty reports without items and product`)}return state}
+		function removeEmptyReports(state){const beforeCount=state.reports.length;state.reports=state.reports.filter(report=>!isEmptyDeliveryReport(report));if(beforeCount>state.reports.length){console.warn(`Removed ${beforeCount-state.reports.length} empty reports without items and product`)}return state}
 		function soldQty(item){return (Number(item.issued)||0)-(Number(item.returned)||0)}
 		function resultProductLoads(date){
 			const entries=deliveryEntriesFor(date);
@@ -1656,7 +1687,6 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		function downloadSummaryPDF(){return reportDataReady().then(fresh=>{if(fresh)downloadSummaryData()})}
 		function downloadSummaryData(){try{const canvas=summaryCanvas(),encoded=canvas.toDataURL('image/jpeg',.94).split(',')[1],binary=atob(encoded),jpeg=new Uint8Array(binary.length);for(let index=0;index<binary.length;index++)jpeg[index]=binary.charCodeAt(index);const blob=pdfFromJpeg(jpeg,canvas.width,canvas.height,true,true,false,10,70,'A3'),url=URL.createObjectURL(blob),link=document.createElement('a'),filename=`svodka-${$('summary-date').value||today()}.pdf`;link.href=url;link.download=filename;link.style.display='none';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);toast('PDF сводки скачивается')}catch(error){console.error(error);toast('Не удалось создать PDF сводки')}}
 		function deleteBadDeliveries(state){const validTrips=new Set((state.trips||defaults.trips).map(deliveryTripLabel).filter(Boolean));for(const [field,isDraft] of [['reports',false],['deliveryDrafts',true]]){if(!Array.isArray(state[field]))continue;const before=state[field].length;state[field]=state[field].filter(record=>{const reasons=badDeliveryReasons(record,isDraft,validTrips);if(!reasons.length)return true;console.warn('Deleted bad delivery',record?.key||record?.id||'unknown',reasons.join('; '));return false});if(before>state[field].length)console.warn(`Deleted ${before-state[field].length} bad delivery records`)}return state}
-		function deleteBadDeliveryFromSupabase(){const targetId='2f836f83-72bc-469c-825d-5323fbae4bd1';if(!cloud.session||cloud.offline)return;(async()=>{try{const changes=[{type:'delete',table:'accounting_delivery',id:targetId}];await cloud.auth('/rest/v1/rpc/save_accounting_row_changes',{method:'POST',body:{changes,expected_version:cloud.version}});console.log('Deleted bad delivery from Supabase',targetId)}catch(error){console.warn('Could not delete bad delivery from Supabase:',error)}})()}
 		function initialize(){deleteBadDeliveries(state);cleanDeliveryState(state);$('app-version-display').textContent='v'+APP_VERSION;setCalendarDate(today());selectedTrip=tripForDate(today());deliveryTrip=selectedTrip;selectedWarehouseTrip=selectedTrip;$('top-today').textContent=new Intl.DateTimeFormat(locale(),{weekday:'short',day:'numeric',month:'long'}).format(new Date());applySettings();renderBackupWarning();renderHome();renderProducts();renderStores();renderClients();renderWarehouse();renderSummary();renderResults();renderGifts();renderInvoices();renderReconciliation();restoreManualDrafts()}
 		state.products.forEach((p,i)=>{if(p.order==null)p.order=i});state.stores.forEach((s,i)=>{if(s.order==null)s.order=i});
 		state.trips=['Утро','День','Вечер'];
