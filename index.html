@@ -73,7 +73,6 @@
 		body #delivery-products input[data-returned]{background-color:#000!important;color:#fff!important;border-color:#64748b!important;forced-color-adjust:none}
 		body #delivery-products.route-morning .item-card,body #delivery-products.route-day .item-card,body #delivery-products.route-evening .item-card{background-color:#f8fafc!important;color:#1f2937!important;border-color:#d1d5db!important}
 		.stock-balance.positive{color:#16a34a!important}.stock-balance.negative{color:#dc2626!important}
-		.import-file-input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 		.receipt th+th,.receipt td+td{border-left:1px dashed #c4c4c4;padding-left:9px}@media print{.receipt th+th,.receipt td+td{padding-left:12px}}
 		.receipt th,.receipt td{overflow-wrap:anywhere}.receipt th:nth-child(2),.receipt td:nth-child(2){width:104px;overflow-wrap:normal;white-space:nowrap}.receipt .receipt-store-name{font-weight:900;text-shadow:0 0 .25px currentColor}
 		.summary-table td.shop-col{font-size:17px;font-weight:800}
@@ -105,8 +104,7 @@
 		#range-opener{cursor:pointer;width:max-content;max-width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:inherit;text-align:left}#range-opener:hover{color:#60a5fa}#range-opener:focus-visible{outline:2px solid #60a5fa;outline-offset:3px;border-radius:3px}.range-calendar-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.range-calendar-head strong{text-transform:capitalize}.range-weekdays,.range-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.range-weekdays{margin-bottom:5px;text-align:center;color:var(--muted);font-size:11px;font-weight:800}.range-weekdays span{padding:5px 0}.range-day{min-height:40px;border:1px solid transparent;border-radius:6px;background:var(--panel2);color:var(--text);font-weight:700}.range-day:hover{border-color:#60a5fa}.range-day.outside{color:var(--muted);opacity:.55}.range-day.selected{background:#2563eb;border-color:#60a5fa;color:#fff;box-shadow:0 0 0 2px #3b82f655}.range-calendar-head .btn-icon{font-size:20px}@media(max-width:480px){.range-calendar{gap:3px}.range-day{min-height:36px}}
 	</style>
 	<style>
-		.backup-warning,.storage-warning{padding:12px 15px;border:1px solid #f59e0b;border-radius:7px;background:#78350f;color:#fff;font-weight:800}
-		.backup-warning{margin:0 0 16px}
+		.storage-warning{padding:12px 15px;border:1px solid #f59e0b;border-radius:7px;background:#78350f;color:#fff;font-weight:800}
 		.storage-warning{position:fixed;top:calc(var(--topbar-height,62px) + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);z-index:80;border-color:#ef4444;background:#7f1d1d;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;font-size:12px;box-shadow:var(--shadow);pointer-events:none}
 		.storage-warning button{flex:none}
 		.storage-warning.persistent{pointer-events:auto}
@@ -157,12 +155,6 @@
 		#delivery-back-top:disabled{opacity:.5;cursor:default}
 		#delivery-screen .sticky-actions .payment-selected,#delivery-screen .sticky-actions .payment-unselected{filter:none}
 		#delivery-screen .sticky-actions .payment-unselected{background:#6b7280;border-color:#6b7280;color:#fff}
-		.topbar-tools{display:flex;gap:12px;align-items:center;flex:none}
-		.topbar-logout{min-height:34px;padding:6px 10px}
-		.home-account-actions{display:flex;justify-content:flex-end;margin:0 0 14px}
-		.home-account-actions .btn{min-height:40px}
-		@media(max-width:480px){#app-version-display{display:none}.topbar-tools{gap:6px}.topbar-logout{padding:6px 8px}.home-account-actions{justify-content:center}}
-		@media(max-width:360px){#top-today{display:none}}
 	</style>
 </head>
 <body>
@@ -185,17 +177,15 @@
 				<button data-view="invoices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5"/></svg><span data-i18n="nav_invoices">Фактуры</span><span id="invoice-badge" class="tag hidden">0</span></button>
 				<button data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.7-1.4-2.4 1.4-1.1a8 8 0 0 1 0-1.8L6.1 12l1.4-2.4 1.7.7a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1-.1 1.9Z"/></svg><span data-i18n="nav_settings">Настройки</span></button>
 			</nav>
-			<div class="sidebar-foot"><span class="status-dot"></span><span data-i18n="local_data">Данные в Supabase; без интернета — временно на устройстве</span><button id="cloud-logout" class="btn btn-gray cloud-logout hidden" type="button" data-cloud-logout data-i18n="logout">Выйти</button></div>
+			<div class="sidebar-foot"><span class="status-dot"></span><span data-i18n="local_data">Данные в Supabase; без интернета — временно на устройстве</span><button id="cloud-logout" class="btn btn-gray cloud-logout hidden" type="button" data-i18n="logout">Выйти</button></div>
 		</aside>
 		<div class="workspace">
 			<div class="storage-warning hidden" id="storage-warning" role="alert"><span id="storage-warning-text"></span><button type="button" class="btn btn-gray" id="retry-storage">Повторить</button></div>
-			<header class="topbar"><div class="top-left"><button id="menu-toggle" class="menu-toggle" aria-label="Меню"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><button id="delivery-back-top" class="btn btn-gray" type="button" aria-label="Назад" disabled>← Назад</button><div class="tabs top-route-trips hidden" id="route-trip-selector" role="group" aria-label="Рейс"><button data-trip="Утро" type="button" aria-pressed="false">Утро</button><button data-trip="День" type="button" aria-pressed="false">День</button><button data-trip="Вечер" type="button" aria-pressed="false">Вечер</button></div><div class="crumb"><span class="crumb-prefix">Учет продукции / </span><span id="crumb-title">Главная</span></div></div><div class="topbar-tools"><span id="app-version-display" style="font-size:11px;color:var(--muted)"></span><div id="top-today" class="top-today"></div><button id="top-cloud-logout" class="btn btn-gray topbar-logout hidden" type="button" data-cloud-logout data-i18n="logout">Выйти</button></div></header>
+			<header class="topbar"><div class="top-left"><button id="menu-toggle" class="menu-toggle" aria-label="Меню"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><button id="delivery-back-top" class="btn btn-gray" type="button" aria-label="Назад" disabled>← Назад</button><div class="tabs top-route-trips hidden" id="route-trip-selector" role="group" aria-label="Рейс"><button data-trip="Утро" type="button" aria-pressed="false">Утро</button><button data-trip="День" type="button" aria-pressed="false">День</button><button data-trip="Вечер" type="button" aria-pressed="false">Вечер</button></div><div class="crumb"><span class="crumb-prefix">Учет продукции / </span><span id="crumb-title">Главная</span></div></div><div style="display:flex;gap:12px;align-items:center"><span id="app-version-display" style="font-size:11px;color:var(--muted)"></span><div id="top-today" class="top-today"></div></div></header>
 			<main class="main">
 				<div id="deputy-workspace" class="panel deputy-workspace hidden" role="status"><strong id="deputy-workspace-text"></strong><button id="deputy-return-top" class="btn btn-gray" type="button">Вернуться в свой аккаунт</button></div>
 				<section class="page active" id="view-home">
-					<div class="backup-warning hidden" data-backup-warning role="status"></div>
 					<div class="home-intro"><div class="eyebrow">Рабочее пространство</div><h1 data-i18n="home_title">Учет хлеба по магазинам</h1><p data-i18n="home_subtitle">Выберите раздел для работы с поставками, продажами и расчетами</p></div>
-					<div class="home-account-actions"><button id="home-cloud-logout" class="btn btn-gray hidden" type="button" data-cloud-logout data-i18n="logout">Выйти</button></div>
 					<div class="home-grid" id="home-grid"></div>
 				</section>
 				<section class="page" id="view-results">
@@ -253,12 +243,10 @@
 					<div class="panel"><div class="panel-head"><h2 data-i18n="deputy_connect">Войти в учёт владельца</h2></div><div class="panel-body deputy-access"><div id="deputy-current" class="panel-note" role="status"></div><form id="deputy-join-form" class="deputy-access"><label class="field"><span data-i18n="deputy_enter_code">Код, который сообщил владелец</span><input id="deputy-code" type="password" autocomplete="off" maxlength="128" required></label><button id="deputy-join" class="btn btn-blue" type="submit" data-i18n="deputy_join">Войти по коду</button></form><button id="deputy-leave" class="btn btn-gray hidden" type="button" data-i18n="deputy_leave">Вернуться в свой аккаунт</button><div id="deputy-message" class="panel-note" role="status"></div></div></div>
 				</section>
 				<section class="page" id="view-settings">
-					<div class="backup-warning hidden" data-backup-warning role="status"></div>
 					<div class="page-head"><div><div class="eyebrow">Параметры приложения</div><h1 id="settings-history-title" data-i18n="page_settings" tabindex="0" aria-expanded="false" aria-controls="settings-history-control">Настройки</h1><div id="settings-history-control" class="hidden"><button id="settings-history-toggle" class="btn btn-gray" type="button" aria-pressed="false"></button></div></div></div>
 					<div class="panel"><div class="panel-head"><h2>Общие настройки</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Язык</label><select id="setting-language"><option value="ru">Русский</option><option value="az">Азербайджанский</option><option value="en">Английский</option></select></div><div class="field"><label>Валюта</label><select id="setting-currency"><option value="AZN">Азербайджанский манат</option><option value="RUB">Российский рубль</option><option value="USD">Доллар США</option></select></div><label class="check"><input type="checkbox" id="setting-dark">Темная тема</label><label class="check"><input type="checkbox" id="setting-mono">Черно-белый режим печати</label></div></div>
 					<div class="panel"><div class="panel-head"><h2>Информация о пользователях</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Имя экспедитора</label><input id="setting-expeditor"></div><div class="field"><label>Имя поставщика</label><input id="setting-supplier"></div></div></div>
-					<div class="panel"><div class="panel-head"><h2>Управление данными</h2></div><div class="panel-body btn-row"><button class="btn btn-blue" id="export-data">Поделиться / скачать данные</button><label class="btn btn-green file-label">Импортировать файл<input type="file" id="import-data" class="import-file-input" accept=".json,application/json,text/json,.txt,text/plain,application/octet-stream"></label><button class="btn btn-red" id="delete-bad-delivery" style="margin-top:8px">🗑️ Удалить битую поставку</button><div class="panel-note" id="import-status" role="status" aria-live="polite" style="flex-basis:100%"></div></div></div>
-					<div class="panel-note" id="app-version" style="text-align:center">1.0.30</div>
+					<div class="panel-note" id="app-version" style="text-align:center">1.0.32</div>
 				</section>
 			</main>
 		</div>
@@ -269,10 +257,10 @@
 		const KEY='hlebny-uchet-v1',STORAGE_VERSION=2;
 		const STORAGE={workspace:(user,workspace)=>`${KEY}:workspace:${user}:${workspace}`,active:user=>`${KEY}:active-workspace:${user}`,version:`${KEY}:version`};
 		// Bump this together with version.json when publishing a new application version.
-		const APP_VERSION='1.0.30';
+		const APP_VERSION='1.0.32';
 		const accountingDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Baku',year:'numeric',month:'2-digit',day:'2-digit'});
 		const today=()=>{const parts=Object.fromEntries(accountingDateFormat.formatToParts(new Date()).map(part=>[part.type,part.value]));return `${parts.year}-${parts.month}-${parts.day}`};
-		const defaults={products:[],stores:[],networkPrices:{},reports:[],loads:[],deliveryDrafts:[],debtTransactions:[],debtEntries:{},gifts:[],monthlySalesArchive:{},receiptMetadata:{},receivedInvoices:{},lastBackupAt:null,trips:['Утро','День','Вечер'],settings:{language:'ru',currency:'AZN',dark:true,monoPrint:false,expeditor:'Terlan',supplier:'Xirdalan zavod coreyi',deliveryHistoryLocked:true}};
+		const defaults={products:[],stores:[],networkPrices:{},reports:[],loads:[],deliveryDrafts:[],debtTransactions:[],debtEntries:{},gifts:[],monthlySalesArchive:{},receiptMetadata:{},receivedInvoices:{},trips:['Утро','День','Вечер'],settings:{language:'ru',currency:'AZN',dark:true,monoPrint:false,expeditor:'Terlan',supplier:'Xirdalan zavod coreyi',deliveryHistoryLocked:true}};
 		const defaultTrip=()=>defaults.trips[0];
 		const emptyArchive=()=>({reports:[],deliveryDrafts:[]});
 		const recordDate=record=>record.date||record.key?.split('|')[1]||'';
@@ -289,7 +277,7 @@
 		function persistLocal(dirty=false){
 			const user=localUser(),workspace=cloud.workspace;if(!user||!workspace)return;
 			const prune=!dirty&&cloud.rowsConfirmed&&!cloud.localRetentionBlocked&&!cloud.offline&&!cloud.dirty&&!cloud.pending&&!cloud.sending&&!deliveryDirty;
-			const stateToSave=structuredClone(state);cleanDeliveryState(stateToSave);const cached={workspace,user,version:cloud.version,dirty,isDeputy:cloud.isDeputy,access:cloud.access,importSnapshot:!!cloud.pending?.importSnapshot,state:prune?pruneLocalHistory(stateToSave):stateToSave,base:cloud.base?(prune?pruneLocalHistory(cloud.base):structuredClone(cloud.base)):null};
+			const stateToSave=structuredClone(state);cleanDeliveryState(stateToSave);const cached={workspace,user,version:cloud.version,dirty,isDeputy:cloud.isDeputy,access:cloud.access,state:prune?pruneLocalHistory(stateToSave):stateToSave,base:cloud.base?(prune?pruneLocalHistory(cloud.base):structuredClone(cloud.base)):null};
 			writeStorage(STORAGE.workspace(user,workspace),cached);writeStorage(STORAGE.active(user),workspace);
 		}
 		function pruneLocal(workspace=cloud.workspace){if(!workspace||!cloud.rowsConfirmed||cloud.localRetentionBlocked||cloud.dirty||cloud.pending||cloud.sending||deliveryDirty)return;try{persistLocal(false)}catch(error){console.error(error);toast(storageWords().cleanup)}}
@@ -334,7 +322,7 @@
 			for(const [key,entry] of raw){const report=entryReport(key);if(report&&!(Number(entry?.amount)===0&&reportDebtAmount(reports.get(report))>0)){const current=exact.get(report);if(!current||key===reports.get(report).id)exact.set(report,{key,entry})}}
 			const put=(report,entry)=>{const key=reportKey(report);if(!key)return;entries[key]=entry;matched.add(debtReportKey(report))};
 			for(const [key,{entry}] of exact)put(reports.get(key),entry);
-			// Old backups can use a different report ID; match equal amounts only once per report.
+			// Historical entries can use a different report ID; match equal amounts only once per report.
 			for(const [key,entry] of raw){const exactReport=entryReport(key);if(exact.has(exactReport))continue;if(exactReport&&Number(entry?.amount)===0&&reportDebtAmount(reports.get(exactReport))>0)continue;const store=entry?.storeId||entry?.store_id||entry?.shopId||entry?.shop_id,date=entry?.date,bucket=bucketKey(store,date,entry?.amount),candidates=buckets.get(bucket);if(candidates){const available=candidates.find(candidate=>!matched.has(candidate));if(available){put(reports.get(available),entry);continue}if(candidates.length)continue}entries[key]=entry}
 			for(const [key,report] of reports){if(matched.has(key))continue;const amount=reportDebtAmount(report);if(amount)put(report,{storeId:report.storeId,date:report.date,amount})}
 			return entries;
@@ -443,7 +431,7 @@
 			const debts=source=>{const rows=[];for(const item of source?.debtTransactions||[])rows.push({id:item.id,kind:'transaction',record:item});for(const [id,item] of Object.entries(source?.debtEntries||{}))rows.push({id:`entry:${id}`,kind:'entry',key:id,record:item});return rows};
 			diff('debts',debts(old),debts(current),item=>item.id);
 			for(const table of ['receivedInvoices','uiDrafts']){const before=old[table]||{},after=current[table]||{};for(const key of new Set([...Object.keys(before),...Object.keys(after)]))if(!equalState(before[key],after[key]))put(table,key,after[key]??null)}
-			const excluded=new Set(['stores','products','reports','deliveryDrafts','gifts','loads','debtTransactions','debtEntries','networkPrices','receivedInvoices','uiDrafts','deliveryRevision','archive','deliveryArchive','archivedReports','archivedDeliveryDrafts']),metadata={};
+			const excluded=new Set(['stores','products','reports','deliveryDrafts','gifts','loads','debtTransactions','debtEntries','networkPrices','receivedInvoices','uiDrafts','deliveryRevision','deputyHandoff','archive','deliveryArchive','archivedReports','archivedDeliveryDrafts']),metadata={};
 			for(const key of new Set([...Object.keys(old),...Object.keys(current)]))if(!excluded.has(key)&&!equalState(old[key],current[key]))metadata[key]=current[key]??null;
 			if(Object.keys(metadata).length)put('metadata','metadata',metadata);
 			return changes;
@@ -689,7 +677,7 @@ const cloud={
     if(cloud.autosaveTimer!==null){clearTimeout(cloud.autosaveTimer);cloud.autosaveTimer=null}cloud.autosaveDue=false;
     if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}deliveryDirty=false;
     state=normalizeState({});selectedStoreId='';invoiceDeliveryReturn=null;invoiceFilterStoreId='';warehouseDeliveryReturn=null;navigationHistory=[];$('delivery-screen').classList.add('hidden');$('client-list-screen').classList.remove('hidden');$('deputy-workspace').classList.add('hidden');
-    $('cloud-login').classList.remove('hidden');document.querySelector('.app').classList.add('hidden');setLogoutVisible(false);cloud.showAuth('login');clearStorageWarning();
+    $('cloud-login').classList.remove('hidden');document.querySelector('.app').classList.add('hidden');setLogoutVisible(false);cloud.showAuth('login');clearStorageWarning();syncDeputyControls();
   },
   login:async(email,password)=>{
     const session=await cloud.request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
@@ -719,7 +707,7 @@ const cloud={
   restoreLocal:()=>{
     const cached=readLocal();if(!cached)return false;
     cloud.userId=cached.user;cloud.workspace=cached.workspace;cloud.version=Number(cached.version)||0;cloud.base=cached.base?canonicalState(cached.base):null;cloud.isDeputy=!!cached.isDeputy;cloud.access=cached.access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=true;cloud.dirty=!!cached.dirty;
-    state=canonicalState(cached.state);if(cloud.dirty){cloud.revision=1;cloud.savedRevision=0;cloud.pending={payload:cloud.snapshot(),base:cloud.base?structuredClone(cloud.base):null,workspace:cloud.workspace,version:cloud.version,importSnapshot:!!cached.importSnapshot};cloud.scheduleAutosave()}
+    state=canonicalState(cached.state);if(cloud.dirty){cloud.revision=1;cloud.savedRevision=0;cloud.pending={payload:cloud.snapshot(),base:cloud.base?structuredClone(cloud.base):null,workspace:cloud.workspace,version:cloud.version};cloud.scheduleAutosave()}
     initialize();navTo('home');renderDeputy();$('cloud-login').classList.add('hidden');document.querySelector('.app').classList.remove('hidden');setLogoutVisible(true);
     if(cloud.dirty)storageWarning();return true;
   },
@@ -738,7 +726,7 @@ const cloud={
     if(!data.state||typeof data.state!=='object'||!Array.isArray(data.state.reports)||!Array.isArray(data.state.deliveryDrafts))throw new Error('Некорректный ответ Supabase: поставки');
     return {...data,rowsConfirmed:true};
   },
-  saveRows:async(base,payload,version,keepalive=false,importSnapshot=false)=>{
+  saveRows:async(base,payload,version,keepalive=false)=>{
     const repaired=new Set();
     for(;;){
     const cleaned=structuredClone(payload);
@@ -764,12 +752,6 @@ const cloud={
     const previous=base?structuredClone(base):base;
     if(previous)cleanDeliveryState(previous);
     const changes=rowChanges(previous,cleaned),deliveries=deliveryRows(cleaned);
-    if(importSnapshot){
-      const debts=new Map();
-      for(const item of cleaned.debtTransactions||[])if(item?.id)debts.set(item.id,{table:'debts',id:item.id,value:{id:item.id,kind:'transaction',record:item}});
-      for(const [key,item] of Object.entries(cleaned.debtEntries||{}))if(item&&typeof item==='object'){const id=`entry:${key}`;debts.set(id,{table:'debts',id,value:{id,kind:'entry',key,record:item}})}
-      for(const [id,change] of debts){const index=changes.findIndex(item=>item.table==='debts'&&item.id===id);if(index<0)changes.push(change);else changes[index]=change}
-    }
     for(let index=changes.length-1;index>=0;index--){
       const change=changes[index];
       if(change.table!=='deliveries'||!change.value)continue;
@@ -804,7 +786,8 @@ const cloud={
       if(sameLocalState(local,remote)){cloud.pending=null;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;cloud.dirty=false;cloud.savedRevision=cloud.revision;cloud.base=structuredClone(remote);cloud.version=version;cloud.clearAutosave()}
       else{
         cloud.workspace=data.workspace_id;cloud.isDeputy=!!data.is_deputy;cloud.access=data.own_access||{enabled:false,has_code:false};cloud.ready=true;cloud.offline=false;
-        const merged=(cloud.pending?.importSnapshot||cloud.inflight?.pending?.importSnapshot)?mergeImportedState(remote,local,local):mergeAccountingState(base,remote,local);if(!equalState(state,merged)){state=merged;if(!initial||displayed)renderCloudState()}cloud.base=structuredClone(remote);cloud.version=version;cloud.dirty=true;
+        syncDeputyControls();
+        const merged=mergeAccountingState(base,remote,local);if(!equalState(state,merged)){state=merged;if(!initial||displayed)renderCloudState()}cloud.base=structuredClone(remote);cloud.version=version;cloud.dirty=true;
         if(initial&&!displayed){initialize();navTo('home');renderDeputy()}
         if(cloud.pending)cloud.pending={...cloud.pending,payload:cloud.snapshot(),base:structuredClone(remote)};
         else if(!cloud.sending)cloud.enqueue(false,true);
@@ -887,6 +870,7 @@ const cloud={
     cloud.apply(data);return !cloud.conflict&&!cloud.failed&&cloud.ready;
   },
   flush:async()=>{
+    if(deputyReadOnly())return;
     flushDeliverySave();
     if(cloud.timer!==null){clearTimeout(cloud.timer);cloud.timer=null;cloud.enqueue(false,true)}
     if(cloud.dirty&&!cloud.pending&&!cloud.sending)cloud.enqueue(false,true);
@@ -896,13 +880,35 @@ const cloud={
     if(cloud.failed||cloud.pending||cloud.revision!==cloud.savedRevision)throw new Error('Сначала сохраните данные. Проверьте соединение и нажмите «Повторить».');
   },
   setAccess:async(code,allow)=>{
-    await cloud.flush();const data=await cloud.auth('/rest/v1/rpc/accounting_set_deputy_access',{method:'POST',body:{code:code||null,allow_access:allow}});cloud.apply(data);return data;
+    await cloud.flush();const before=await cloud.workspaceData(),previous=before?.state?.deputyHandoff||{},wasEnabled=!!before?.own_access?.enabled;
+    const data=await cloud.auth('/rest/v1/rpc/accounting_set_deputy_access',{method:'POST',body:{code:code||null,allow_access:allow}});
+    cloud.access=data?.own_access||cloud.access;syncDeputyControls();
+    if(allow){
+      const handoff=wasEnabled&&previous.token?{...previous,enabled:true}:{token:uid(),enabled:true,active:false,historyLocked:before?.state?.settings?.deliveryHistoryLocked!==false};
+      if(!wasEnabled||!previous.active)await cloud.writeHandoff(handoff);
+    }else{
+      if(previous.token)await cloud.writeHandoff({token:previous.token,enabled:false,active:false,historyLocked:previous.historyLocked!==false});
+    }
+    const refreshed=await cloud.workspaceData();if(refreshed?.workspace_id)cloud.apply(refreshed);
+    return data;
+  },
+  writeHandoff:async handoff=>{
+    for(let attempt=0;attempt<3;attempt++){
+      const data=await cloud.workspaceData();if(!data?.workspace_id)throw new Error('Не удалось загрузить рабочее пространство.');
+      const settings={...(data.state?.settings||{}),deliveryHistoryLocked:handoff.enabled?false:handoff.historyLocked!==false};
+      try{
+        const result=await cloud.auth('/rest/v1/rpc/save_accounting_row_changes',{method:'POST',body:{changes:[{table:'metadata',id:'metadata',value:{deputyHandoff:handoff,...(!cloud.isDeputy?{settings}:{})}}],expected_version:Number(data.version)||0}});
+        cloud.version=Number(result?.version)||cloud.version;return result;
+      }catch(error){if((error.message==='ACCOUNTING_VERSION_CONFLICT'||error.code==='40001')&&attempt<2)continue;throw error}
+    }
   },
   join:async code=>{
-    await cloud.flush();const data=await cloud.auth('/rest/v1/rpc/accounting_join_deputy',{method:'POST',body:{code}});if(data?.error)throw new Error(data.error);cloud.apply(data);return data;
+    await cloud.flush();const data=await cloud.auth('/rest/v1/rpc/accounting_join_deputy',{method:'POST',body:{code}});if(data?.error)throw new Error(data.error);
+    const snapshot=await cloud.workspaceData();if(snapshot?.workspace_id){cloud.apply(snapshot,true);const handoff=snapshot.state?.deputyHandoff||{token:uid(),enabled:true};await cloud.writeHandoff({...handoff,active:true});const refreshed=await cloud.workspaceData();if(refreshed?.workspace_id)cloud.apply(refreshed)}
+    return data;
   },
   leave:async()=>{
-    if(!cloud.isDeputy)return;await cloud.flush();const data=await cloud.auth('/rest/v1/rpc/accounting_leave_deputy',{method:'POST',body:{}});cloud.apply(data);return data;
+    if(!cloud.isDeputy)return;await cloud.flush();const handoff=state.deputyHandoff;if(handoff?.token)await cloud.writeHandoff({...handoff,active:false});const data=await cloud.auth('/rest/v1/rpc/accounting_leave_deputy',{method:'POST',body:{}});const snapshot=await cloud.workspaceData();if(snapshot?.workspace_id)cloud.apply(snapshot,true);return data;
   },
   start:()=>{
     if(cloud.started)return;cloud.started=true;cloud.lock();
@@ -915,13 +921,14 @@ const cloud={
     $('cloud-auth-switch').addEventListener('click',()=>cloud.showAuth(cloud.authMode==='login'?'signup':'login'));
     $('cloud-resend').addEventListener('click',async()=>{const button=$('cloud-resend'),status=$('cloud-login-status');button.disabled=true;try{await cloud.resend(cloud.signupEmail);status.textContent=authWords().resent;status.classList.add('auth-success')}catch(error){console.error(error);status.classList.remove('auth-success');status.textContent=error.message||authWords().signupFailed}finally{button.disabled=false}});
     cloud.showAuth('login');
-    document.querySelectorAll('[data-cloud-logout]').forEach(button=>button.addEventListener('click',async()=>{
+    $('cloud-logout').addEventListener('click',async()=>{
       try{await cloud.flush()}catch(error){toast(error.message);return}
       try{await cloud.auth('/auth/v1/logout',{method:'POST'})}catch(error){console.error(error);toast(error.message)}
       cloud.remember(null);cloud.lock();
-    }));
+    });
     setInterval(()=>{if(cloud.offline)cloud.poll()},10000);
     setInterval(()=>{if(document.visibilityState!=='hidden')cloud.poll()},120000);
+    setInterval(()=>{if(document.visibilityState!=='hidden'&&cloud.ready&&(cloud.isDeputy||cloud.access?.enabled))cloud.poll()},5000);
     window.addEventListener('focus',()=>{if(document.visibilityState!=='hidden')cloud.poll()});
     window.addEventListener('pageshow',event=>{if(event.persisted){checkDate();cloud.poll()}});
     cloud.restore();
@@ -933,7 +940,7 @@ const cloud={
     return structuredClone(state);
   },
   enqueue:(activeOnly=false,quiet=false)=>{
-    if(!cloud.ready)return;
+    if(!cloud.ready||deputyReadOnly())return;
     cloud.dirty=true;persistLocal(true);
     if(cloud.timer!==null){clearTimeout(cloud.timer);cloud.timer=null}
     if(cloud.pending){const pending=cloud.pending;cloud.pending={...pending,payload:cloud.snapshot(),quiet:pending.quiet&&quiet}}else cloud.pending={payload:cloud.snapshot(),base:cloud.base?structuredClone(cloud.base):null,workspace:cloud.workspace,version:cloud.version,quiet};cloud.revision++;
@@ -950,7 +957,7 @@ const cloud={
     cloud.autosaveDue=false;cloud.autosaveTimer=setTimeout(()=>{cloud.autosaveTimer=null;cloud.autosave()},60000);
   },
   autosave:()=>{
-    if(!cloud.ready||!cloud.dirty||!navigator.onLine||cloud.conflict||cloud.exiting||cloud.failed&&!retryable(cloud.saveError))return;
+    if(!cloud.ready||!cloud.dirty||!navigator.onLine||cloud.conflict||cloud.exiting||deputyReadOnly()||cloud.failed&&!retryable(cloud.saveError))return;
     if(cloud.autosaveTimer!==null){clearTimeout(cloud.autosaveTimer);cloud.autosaveTimer=null}
     if(cloud.failed){cloud.failed=false;cloud.saveError=null}
     if(cloud.timer!==null){clearTimeout(cloud.timer);cloud.timer=null}
@@ -976,20 +983,20 @@ const cloud={
     if(error.message==='ACCOUNTING_HISTORY_LOCKED'||error.message==='ACCOUNTING_HISTORY_OWNER_ONLY'){if(!pending.quiet)storageWarning()}
   },
   exit:()=>{
-    if(!cloud.ready||!cloud.dirty)return;
+    if(!cloud.ready||!cloud.dirty||deputyReadOnly())return;
     if(cloud.exiting){if(cloud.pending)cloud.autosaveDue=true;return}
     if(!cloud.pending&&!cloud.sending)cloud.enqueue(false,true);
     const inflight=!cloud.pending&&!cloud.saving?cloud.inflight:null;
     if(!navigator.onLine||cloud.failed&&!retryable(cloud.saveError)||!cloud.pending&&!inflight)return;
     const pending=cloud.pending||inflight.pending,revision=cloud.pending?cloud.revision:inflight.revision;cloud.pending=null;cloud.clearAutosave();cloud.exiting=true;cloud.saving=true;cloud.exitGeneration++;let retryConflict=false;
-    const request=cloud.saveRows(pending.base||cloud.base,pending.payload,cloud.version,true,!!pending.importSnapshot)
+    const request=cloud.saveRows(pending.base||cloud.base,pending.payload,cloud.version,true)
       .then(result=>cloud.saved(pending,revision,pending.payload,Number(result?.version)||cloud.version,result?.delivery_revision))
       .catch(async error=>{await cloud.saveFailed(pending,revision,error);if((error.message==='ACCOUNTING_VERSION_CONFLICT'||error.code==='40001')&&navigator.onLine){retryConflict=true;cloud.failed=false;cloud.saveError=null;cloud.autosaveDue=true}})
       .finally(()=>{cloud.exiting=false;cloud.saving=false;if(retryConflict){if(cloud.sending)cloud.autosaveDue=true;else cloud.run()}else if(cloud.autosaveDue&&cloud.pending&&!cloud.failed){cloud.autosaveDue=false;cloud.exit()}});
     cloud.queue=cloud.queue.catch(()=>{}).then(()=>request);
   },
   run:()=>{
-    if(!cloud.pending||!cloud.ready||cloud.sending||cloud.exiting)return;
+    if(!cloud.pending||!cloud.ready||cloud.sending||cloud.exiting||deputyReadOnly())return;
     if(!navigator.onLine){cloud.connectionLost();return}
     const pending=cloud.pending,revision=cloud.revision,exitGeneration=cloud.exitGeneration;cloud.pending=null;
     cloud.sending=true;cloud.inflight={pending,revision};
@@ -1004,15 +1011,15 @@ const cloud={
           if(cloud.exitGeneration!==exitGeneration)return;
           const remote=canonicalState(data.state),version=Number(data.version)||0;
           if(!base)base=structuredClone(remote);
-          const payload=pending.importSnapshot?mergeImportedState(remote,pending.payload,pending.payload):mergeAccountingState(base,remote,pending.payload);
+          const payload=mergeAccountingState(base,remote,pending.payload);
           const remoteChanged=!equalState(base,remote);
           cloud.version=version;cloud.base=structuredClone(remote);
-          if(remoteChanged){const merged=pending.importSnapshot?mergeImportedState(remote,state,state):mergeAccountingState(base,remote,state);if(!equalState(state,merged)){state=merged;renderCloudState()}}
+          if(remoteChanged){const merged=mergeAccountingState(base,remote,state);if(!equalState(state,merged)){state=merged;renderCloudState()}}
           if(remoteChanged&&cloud.pending)cloud.pending={...cloud.pending,payload:cloud.snapshot(),base:structuredClone(remote)};
           try{
             if(cloud.exitGeneration!==exitGeneration)return;
             cloud.saving=true;
-            const result=await cloud.saveRows(remote,payload,version,true,!!pending.importSnapshot);
+            const result=await cloud.saveRows(remote,payload,version,true);
             if(pending.workspace!==cloud.workspace)return;
             cloud.saved(pending,revision,payload,Number(result?.version)||version,result?.delivery_revision);return;
           }catch(error){if(error.message!=='ACCOUNTING_VERSION_CONFLICT'&&error.code!=='40001')throw error;lastError=error}
@@ -1020,7 +1027,7 @@ const cloud={
         }
         throw lastError;
       }catch(error){await cloud.saveFailed(pending,revision,error)}
-    }).finally(()=>{cloud.sending=false;cloud.inflight=null;if(cloud.pending?.importSnapshot&&!pending.importSnapshot&&!cloud.exiting){cloud.failed=false;cloud.saveError=null;cloud.autosaveDue=false;cloud.run()}else if(cloud.pending&&(cloud.autosaveDue||cloud.pending.importSnapshot)&&!cloud.failed&&!cloud.exiting){cloud.autosaveDue=false;cloud.run()}});
+    }).finally(()=>{cloud.sending=false;cloud.inflight=null;if(cloud.autosaveDue&&cloud.pending&&!cloud.failed&&!cloud.exiting){cloud.autosaveDue=false;cloud.run()}});
   },
   retry:()=>{
     if(!cloud.ready)return false;
@@ -1034,13 +1041,34 @@ const cloud={
 window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});window.addEventListener('offline',()=>{cloud.connectionLost();cloudSync.close()});
 		const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 		const locale=()=>({ru:'ru-RU',az:'az-AZ',en:'en-US'}[state.settings.language]||'ru-RU');
-		function deliveryHistoryLocked(date){return !!date&&date<today()&&state.settings.deliveryHistoryLocked!==false}
+		function deputyReadOnly(){return !!(cloud.ready&&!cloud.isDeputy&&cloud.access?.enabled&&(cloud.access.active||state.deputyHandoff?.active))}
+		function deputyControlAllowed(target){
+			return !!target.closest('#deputy-owner-panel,#cloud-logout,#menu-toggle,#delivery-back-top,#retry-storage,.nav button,[data-home-view],[data-client-store],[data-trip],[data-view-invoice],[data-range-date],#range-toggle,#range-opener,#range-month-prev,#range-month-next,#apply-range,#clear-range,#client-date,#delivery-date,#warehouse-date,#results-date,#stores-date,#summary-date,#reconciliation-month,#reconciliation-store,#date-prev,#date-next,#open-receipt,#open-store-invoices,#invoice-show-all,#client-go-warehouse,#delivery-go-warehouse,#download-results,#print-summary,#download-reconciliation,[data-close]');
+		}
+		const deputyDisabled=new WeakMap();
+		function syncDeputyControls(){
+			const locked=deputyReadOnly();document.body.classList.toggle('deputy-read-only',locked);
+			for(const element of document.querySelectorAll('.app button,.app input,.app select,.app textarea')){
+				if(deputyControlAllowed(element)){if(deputyDisabled.has(element)){element.disabled=deputyDisabled.get(element);deputyDisabled.delete(element)}continue}
+				if(locked){if(!deputyDisabled.has(element)&&!element.disabled)deputyDisabled.set(element,false);if(deputyDisabled.has(element))element.disabled=true}
+				else if(deputyDisabled.has(element)){element.disabled=deputyDisabled.get(element);deputyDisabled.delete(element)}
+			}
+		}
+		function deputyGuard(event){
+			const target=event.target.closest?.('button,input,select,textarea');if(!target||!deputyReadOnly()||deputyControlAllowed(target))return;
+			if(event.type==='click'&&target.tagName!=='BUTTON'&&target.type!=='submit')return;
+			event.preventDefault();event.stopImmediatePropagation();
+		}
+		document.addEventListener('click',deputyGuard,true);document.addEventListener('submit',deputyGuard,true);document.addEventListener('input',deputyGuard,true);document.addEventListener('change',deputyGuard,true);
+		const deputyObserver=new MutationObserver(()=>syncDeputyControls());deputyObserver.observe(document.querySelector('.app'),{childList:true,subtree:true});
+		function denyDeputyWrite(){if(!deputyReadOnly())return false;toast(deputyWords().ownerLocked);return true}
+		function deliveryHistoryLocked(date){return !!date&&date<today()&&(cloud.isDeputy?state.deputyHandoff?.deputyHistoryLocked===true:state.settings.deliveryHistoryLocked!==false)}
 		function historyLockWords(){return ({ru:{lock:'Заблокировать историю',unlock:'Разблокировать историю',notice:'Прошлые даты заблокированы. Доступен просмотр и переключение даты. Сегодня изменения доступны.',denied:'История заблокирована. Изменения недоступны.',disabled:'История разблокирована.'},az:{lock:'Tarixçəni kilidlə',unlock:'Tarixçənin kilidini aç',notice:'Keçmiş tarixlər kilidlənib. Baxış və tarixin dəyişdirilməsi mümkündür. Bu gün dəyişikliklər mümkündür.',denied:'Tarixçə kilidlənib. Dəyişikliklər mümkün deyil.',disabled:'Tarixçənin kilidi açıldı.'},en:{lock:'Lock history',unlock:'Unlock history',notice:'Past dates are locked. Viewing and date navigation are available. Changes are allowed today.',denied:'History is locked. Changes are unavailable.',disabled:'History is unlocked.'}})[state.settings.language]||{}}
 		function denyHistory(date){if(!deliveryHistoryLocked(date))return false;toast(historyLockWords().denied);return true}
 		let historyControlRevealed=false,historyTitleTaps=0,historyTitleLastTap=0;
-		function renderHistoryControl(){const control=$('settings-history-control'),button=$('settings-history-toggle'),title=$('settings-history-title'),visible=historyControlRevealed&&!cloud.isDeputy,locked=state.settings.deliveryHistoryLocked!==false;control.classList.toggle('hidden',!visible);title.setAttribute('aria-expanded',String(visible));button.textContent=locked?historyLockWords().unlock:historyLockWords().lock;button.setAttribute('aria-pressed',String(locked));button.disabled=cloud.isDeputy}
-		function revealHistoryControl(){historyControlRevealed=!historyControlRevealed;renderHistoryControl()}
-		function toggleHistoryControl(){if(cloud.isDeputy)return;flushDeliverySave();state.settings.deliveryHistoryLocked=state.settings.deliveryHistoryLocked===false;if(!save()){state.settings.deliveryHistoryLocked=!state.settings.deliveryHistoryLocked;renderHistoryControl();return}renderHistoryControl();if(selectedStoreId&&!$('delivery-screen').classList.contains('hidden'))renderDelivery();toast(state.settings.deliveryHistoryLocked?historyLockWords().notice:historyLockWords().disabled)}
+		function renderHistoryControl(){const control=$('settings-history-control'),button=$('settings-history-toggle'),title=$('settings-history-title'),visible=historyControlRevealed,locked=cloud.isDeputy?state.deputyHandoff?.deputyHistoryLocked===true:state.settings.deliveryHistoryLocked!==false;control.classList.toggle('hidden',!visible);title.setAttribute('aria-expanded',String(visible));button.textContent=locked?historyLockWords().unlock:historyLockWords().lock;button.setAttribute('aria-pressed',String(locked));button.disabled=deputyReadOnly()}
+		function revealHistoryControl(){if(deputyReadOnly())return;historyControlRevealed=!historyControlRevealed;renderHistoryControl()}
+		function toggleHistoryControl(){if(deputyReadOnly())return;if(cloud.isDeputy){const handoff={...(state.deputyHandoff||{}),deputyHistoryLocked:state.deputyHandoff?.deputyHistoryLocked!==true};state.deputyHandoff=handoff;renderHistoryControl();cloud.writeHandoff(handoff).catch(error=>{console.error(error);toast(error.message)});return}flushDeliverySave();state.settings.deliveryHistoryLocked=state.settings.deliveryHistoryLocked===false;if(!save()){state.settings.deliveryHistoryLocked=!state.settings.deliveryHistoryLocked;renderHistoryControl();return}renderHistoryControl();if(selectedStoreId&&!$('delivery-screen').classList.contains('hidden'))renderDelivery();toast(state.settings.deliveryHistoryLocked?historyLockWords().notice:historyLockWords().disabled)}
 		const tr=(key)=>fixedWords[state.settings.language]?.[key]||({
 			ru:{nav_home:'Главная',nav_results:'Итоги',nav_stores:'Магазины',nav_clients:'Клиенты',nav_products:'Продукты',nav_warehouse:'Склад',nav_summary:'Сводка',nav_gifts:'Пай',nav_invoices:'Фактуры',nav_settings:'Настройки',local_data:'Данные в Supabase; без интернета — временно на устройстве',home_title:'Учет хлеба по магазинам',home_subtitle:'Выберите раздел для работы с поставками, продажами и расчетами',date_label:'Дата',warehouse_eyebrow:'Загрузки и остатки',warehouse_note:'Возвраты магазинов здесь не прибавляются к остатку машины'},
 			az:{nav_home:'Ana səhifə',nav_results:'Yekun',nav_stores:'Mağazalar',nav_clients:'Müştərilər',nav_products:'Məhsullar',nav_warehouse:'Anbar',nav_summary:'Xülasə',nav_gifts:'Pay',nav_invoices:'Fakturalar',nav_settings:'Parametrlər',local_data:'Məlumatlar Supabase-də; internet olmadıqda müvəqqəti olaraq cihazda',home_title:'Mağazalar üzrə çörək uçotu',home_subtitle:'Tədarük, satış və hesablaşmalar üçün bölmə seçin',date_label:'Tarix',warehouse_eyebrow:'Yükləmələr və qalıqlar',warehouse_note:'Mağazaların qaytarmaları burada maşın qalığına əlavə edilmir'},
@@ -1060,11 +1088,11 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		Object.assign(fixedWords.az,{logout:'Çıxış',nav_deputy:'Əvəzedici',page_deputy:'Əvəzedici',deputy_intro:'Kod ilə sahibin uçotuna giriş. Şəxsi məlumatlarınız ayrıca qalır.',deputy_owner:'Mənim uçotuma giriş',deputy_owner_code:'Əvəzedici üçün kod',deputy_allow:'İcazə ver',deputy_forbid:'Qadağan et',deputy_connect:'Sahibin uçotuna daxil ol',deputy_enter_code:'Sahibin verdiyi kod',deputy_join:'Kod ilə daxil ol',deputy_leave:'Öz hesabıma qayıt'});
 		Object.assign(fixedWords.en,{logout:'Sign out',nav_deputy:'Deputy',page_deputy:'Deputy',deputy_intro:'Access the owner’s workspace with a code. Your own data stays separate.',deputy_owner:'Access to my workspace',deputy_owner_code:'Code for the deputy',deputy_allow:'Allow',deputy_forbid:'Revoke',deputy_connect:'Enter the owner’s workspace',deputy_enter_code:'Code provided by the owner',deputy_join:'Enter with code',deputy_leave:'Return to my account'});
 		function deputyWords(){return ({
-			ru:{enabled:'Доступ разрешён. Сообщите код заместителю.',disabled:'Доступ запрещён.',reuse:'Код уже задан. Оставьте поле пустым, чтобы разрешить доступ с прежним кодом.',own:'Вы в своём аккаунте. Чтобы работать в учёте владельца, введите его код.',connected:'Вы работаете в учёте владельца. Все изменения сохраняются в его аккаунте.',revoked:'Владелец запретил доступ. Вы вернулись в свой аккаунт.',left:'Вы вернулись в свой аккаунт.',returnLabel:'Вернуться в свой аккаунт',invalid:'Код должен содержать от 8 до 128 символов.',conflict:'Данные изменились в другом окне. Нажмите «Повторить», чтобы обновить их.',discard:'Обновить данные с сервера? Несохранённые изменения в этом окне будут заменены.',codeHint:'Не менее 8 символов'},
-			az:{enabled:'Giriş icazəsi verilib. Kodu əvəzediciyə bildirin.',disabled:'Giriş qadağan edilib.',reuse:'Kod artıq təyin olunub. Əvvəlki kodla girişə icazə vermək üçün sahəni boş buraxın.',own:'Öz hesabınızdasınız. Sahibin uçotunda işləmək üçün onun kodunu daxil edin.',connected:'Sahibin uçotunda işləyirsiniz. Bütün dəyişikliklər onun hesabında saxlanılır.',revoked:'Sahib girişi qadağan etdi. Öz hesabınıza qayıtdınız.',left:'Öz hesabınıza qayıtdınız.',returnLabel:'Öz hesabıma qayıt',invalid:'Kod 8–128 simvoldan ibarət olmalıdır.',conflict:'Məlumatlar başqa pəncərədə dəyişib. Yeniləmək üçün «Təkrar et» düyməsini basın.',discard:'Məlumatlar serverdən yenilənsin? Bu pəncərədə saxlanmamış dəyişikliklər əvəz olunacaq.',codeHint:'Ən azı 8 simvol'},
-			en:{enabled:'Access is allowed. Share the code with your deputy.',disabled:'Access is revoked.',reuse:'A code is already set. Leave the field empty to allow access with the existing code.',own:'You are in your own account. Enter the owner’s code to work in their workspace.',connected:'You are working in the owner’s workspace. Changes are saved to their account.',revoked:'The owner revoked access. You returned to your own account.',left:'You returned to your own account.',returnLabel:'Return to my account',invalid:'The code must contain 8 to 128 characters.',conflict:'Data changed in another window. Select Retry to refresh it.',discard:'Refresh data from the server? Unsaved changes in this window will be replaced.',codeHint:'At least 8 characters'}
+			ru:{enabled:'Доступ разрешён. Сообщите код заместителю.',disabled:'Доступ запрещён. Вы снова можете вносить данные.',reuse:'Код уже задан. Оставьте поле пустым, чтобы разрешить доступ с прежним кодом.',own:'Вы в своём аккаунте. Чтобы работать в учёте владельца, введите его код.',connected:'Вы работаете в учёте владельца. Все изменения сохраняются в его аккаунте.',revoked:'Владелец запретил доступ. Вы вернулись в свой аккаунт.',left:'Вы вернулись в свой аккаунт.',returnLabel:'Вернуться в свой аккаунт',invalid:'Код должен содержать от 8 до 128 символов.',conflict:'Данные изменились в другом окне. Нажмите «Повторить», чтобы обновить их.',discard:'Обновить данные с сервера? Несохранённые изменения в этом окне будут заменены.',codeHint:'Не менее 8 символов',ownerLocked:'Заместитель работает в вашем учёте. Доступен только просмотр. Чтобы вернуть изменения, нажмите «Запретить».'},
+			az:{enabled:'Giriş icazəsi verilib. Kodu əvəzediciyə bildirin.',disabled:'Giriş qadağan edilib. Yenidən dəyişiklik edə bilərsiniz.',reuse:'Kod artıq təyin olunub. Əvvəlki kodla girişə icazə vermək üçün sahəni boş buraxın.',own:'Öz hesabınızdasınız. Sahibin uçotunda işləmək üçün onun kodunu daxil edin.',connected:'Sahibin uçotunda işləyirsiniz. Bütün dəyişikliklər onun hesabında saxlanılır.',revoked:'Sahib girişi qadağan etdi. Öz hesabınıza qayıtdınız.',left:'Öz hesabınıza qayıtdınız.',returnLabel:'Öz hesabıma qayıt',invalid:'Kod 8–128 simvoldan ibarət olmalıdır.',conflict:'Məlumatlar başqa pəncərədə dəyişib. Yeniləmək üçün «Təkrar et» düyməsini basın.',discard:'Məlumatlar serverdən yenilənsin? Bu pəncərədə saxlanmamış dəyişikliklər əvəz olunacaq.',codeHint:'Ən azı 8 simvol',ownerLocked:'Əvəzedici hesabınızda işləyir. Yalnız baxmaq mümkündür. Dəyişiklikləri qaytarmaq üçün «Qadağan et» seçin.'},
+			en:{enabled:'Access is allowed. Share the code with your deputy.',disabled:'Access is revoked. You can edit again.',reuse:'A code is already set. Leave the field empty to allow access with the existing code.',own:'You are in your own account. Enter the owner’s code to work in their workspace.',connected:'You are working in the owner’s workspace. Changes are saved to their account.',revoked:'The owner revoked access. You returned to your own account.',left:'You returned to your own account.',returnLabel:'Return to my account',invalid:'The code must contain 8 to 128 characters.',conflict:'Data changed in another window. Select Retry to refresh it.',discard:'Refresh data from the server? Unsaved changes in this window will be replaced.',codeHint:'At least 8 characters',ownerLocked:'Your deputy is working in your account. Viewing only. Select Revoke to edit again.'}
 		})[state.settings.language]||{}}
-		function renderDeputy(){const words=deputyWords(),owner=$('deputy-owner-panel');owner.classList.toggle('hidden',cloud.isDeputy);$('deputy-owner-status').textContent=cloud.access.enabled?words.enabled:words.disabled;$('deputy-owner-code').placeholder=cloud.access.has_code?words.reuse:words.codeHint;$('deputy-forbid').disabled=!cloud.access.enabled;$('deputy-current').textContent=cloud.isDeputy?words.connected:words.own;$('deputy-join-form').classList.toggle('hidden',cloud.isDeputy);$('deputy-leave').classList.toggle('hidden',!cloud.isDeputy);$('deputy-workspace').classList.toggle('hidden',!cloud.isDeputy);$('deputy-workspace-text').textContent=words.connected;$('deputy-return-top').textContent=words.returnLabel;renderHistoryControl()}
+		function renderDeputy(){const words=deputyWords(),owner=$('deputy-owner-panel');owner.classList.toggle('hidden',cloud.isDeputy);$('deputy-owner-status').textContent=deputyReadOnly()?words.ownerLocked:cloud.access.enabled?words.enabled:words.disabled;$('deputy-owner-code').placeholder=cloud.access.has_code?words.reuse:words.codeHint;$('deputy-forbid').disabled=!cloud.access.enabled;$('deputy-allow').disabled=deputyReadOnly();$('deputy-current').textContent=cloud.isDeputy?words.connected:words.own;$('deputy-join-form').classList.toggle('hidden',cloud.isDeputy);$('deputy-leave').classList.toggle('hidden',!cloud.isDeputy);$('deputy-workspace').classList.toggle('hidden',!cloud.isDeputy);$('deputy-workspace-text').textContent=words.connected;$('deputy-return-top').textContent=words.returnLabel;renderHistoryControl();syncDeputyControls()}
 		async function setDeputyAccess(allow){const button=$(allow?'deputy-allow':'deputy-forbid'),input=$('deputy-owner-code'),code=input.value.trim(),message=$('deputy-owner-message');message.textContent='';if(allow&&code&&(code.length<8||code.length>128)){message.textContent=deputyWords().invalid;return}button.disabled=true;try{await cloud.setAccess(code,allow);input.value='';renderDeputy()}catch(error){console.error(error);message.textContent=error.message}finally{button.disabled=allow?false:!cloud.access.enabled}}
 		async function joinDeputy(event){event.preventDefault();const button=$('deputy-join'),input=$('deputy-code'),message=$('deputy-message');message.textContent='';button.disabled=true;try{await cloud.join(input.value.trim());input.value='';navTo('home')}catch(error){console.error(error);message.textContent=error.message}finally{button.disabled=false}}
 		async function leaveDeputy(){const message=$('deputy-message');message.textContent='';try{await cloud.leave();navTo('home');toast(deputyWords().left)}catch(error){console.error(error);message.textContent=error.message;toast(error.message)}}
@@ -1081,12 +1109,12 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		function renderRangeCalendar(){if(!rangeCalendarMonth)rangeCalendarMonth=`${today().slice(0,7)}-01`;const month=new Date(`${rangeCalendarMonth}T12:00:00`),year=month.getFullYear(),monthIndex=month.getMonth(),firstDay=(month.getDay()+6)%7,start=new Date(year,monthIndex,1-firstDay,12),selected=new Set(rangeDraftDates);$('range-calendar-month').textContent=new Intl.DateTimeFormat(locale(),{month:'long',year:'numeric'}).format(month);$('range-weekdays').innerHTML=Array.from({length:7},(_,index)=>{const day=new Date(2024,0,1+index,12);return `<span>${new Intl.DateTimeFormat(locale(),{weekday:'short'}).format(day)}</span>`}).join('');$('range-calendar').innerHTML=Array.from({length:42},(_,index)=>{const day=new Date(start);day.setDate(start.getDate()+index);const value=`${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`,isSelected=selected.has(value),outside=day.getMonth()!==monthIndex;return `<button type="button" class="range-day${isSelected?' selected':''}${outside?' outside':''}" data-range-date="${value}" aria-pressed="${isSelected}">${day.getDate()}</button>`}).join('');const language=state.settings.language||'ru',countLabel={ru:'Выбрано дат',az:'Seçilmiş tarixlər',en:'Selected dates'}[language]||'Выбрано дат';$('range-selected-count').textContent=`${countLabel}: ${rangeDraftDates.length}`}
 		function toggleRangePicker(){const opening=$('range-fields').classList.contains('hidden');if(opening){rangeDraftDates=[...activeResultDates];const reference=rangeDraftDates[rangeDraftDates.length-1]||$('results-date').value||today();rangeCalendarMonth=`${reference.slice(0,7)}-01`;$('range-error').textContent='';renderRangeCalendar()}$('range-fields').classList.toggle('hidden');$('range-toggle').classList.toggle('active',opening);$('range-opener').setAttribute('aria-expanded',String(opening))}
 		const uiWords={
-			az:{'Рабочее меню':'İş menyusu','Период отчета':'Hesabat dövrü','В кассу':'Kassaya','Добавить магазин':'Mağaza əlavə et','Название магазина':'Mağazanın adı','Список магазинов':'Mağazaların siyahısı','Выберите рейс и магазин':'Reys və mağaza seçin','Добавить продукт':'Məhsul əlavə et','Название продукта':'Məhsulun adı','Базовая цена':'Baza qiyməti','Утро':'Səhər','День':'Gün','Вечер':'Axşam','Поставка, шт.':'Təchizat, əd.','Возврат, шт.':'Qaytarma, əd.','Сумма за рейс':'Reys üzrə məbləğ','Сумма за день':'Günlük məbləğ','В наличные':'Nağd','В долг':'Borca','Отмена':'Ləğv et','Сохранить':'Yadda saxla','Удалить':'Sil','Общая задолженность':'Ümumi borc','Наличность к сдаче':'Təhvil veriləcək nağd pul','Выплаты долгов':'Borc ödənişləri','Выплаты':'Ödənişlər','Касса':'Kassa','Общие продажи':'Ümumi satış','Имя поставщика':'Təchizatçının adı','Язык':'Dil','Валюта':'Valyuta','Темная тема':'Qaranlıq mövzu','Управление данными':'Məlumatların idarə edilməsi','Скачать PDF':'PDF yüklə','↓ Скачать PDF':'↓ PDF yüklə','Не распечатывать':'Çap etmə','Данные по магазинам и рейсам':'Mağazalar və reyslər üzrə məlumatlar','Сводка':'Xülasə','Ч/Б режим':'Ağ-qara rejim','Продажи за месяц':'Aylıq satış','Продажи за день':'Günlük satış','Количество':'Miqdar','Цена':'Qiymət','Сумма':'Məbləğ','Магазины':'Mağazalar','Цены':'Qiymətlər','Итого':'Cəmi','Возвраты':'Qaytarmalar','Долг':'Borc','Подарки по магазинам':'Mağazalar üzrə hədiyyələr','Посмотреть чек':'Qəbzə bax','За день':'Gün üzrə','За рейс':'Reys üzrə'},
-			en:{'Рабочее меню':'Workspace menu','Период отчета':'Report period','В кассу':'Cash summary','Добавить магазин':'Add store','Название магазина':'Store name','Список магазинов':'Store list','Выберите рейс и магазин':'Choose a route and store','Добавить продукт':'Add product','Название продукта':'Product name','Базовая цена':'Base price','Утро':'Morning','День':'Day','Вечер':'Evening','Поставка, шт.':'Delivered, units','Возврат, шт.':'Returns, units','Сумма за рейс':'Route total','Сумма за день':'Daily total','В наличные':'Cash','В долг':'Credit','Отмена':'Undo','Сохранить':'Save','Удалить':'Delete','Общая задолженность':'Total debt','Наличность к сдаче':'Cash to hand over','Выплаты долгов':'Debt payments','Выплаты':'Payments','Касса':'Cash','Общие продажи':'Total sales','Имя поставщика':'Supplier name','Язык':'Language','Валюта':'Currency','Темная тема':'Dark theme','Управление данными':'Data management','Скачать PDF':'Download PDF','↓ Скачать PDF':'↓ Download PDF','Не распечатывать':'Do not print','Данные по магазинам и рейсам':'Store and route data','Сводка':'Summary','Ч/Б режим':'B&W mode','Продажи за месяц':'Monthly sales','Продажи за день':'Sales for the day','Количество':'Quantity','Цена':'Price','Сумма':'Amount','Магазины':'Stores','Цены':'Prices','Итого':'Total','Возвраты':'Returns','Долг':'Debt','Подарки по магазинам':'Gifts by store','Посмотреть чек':'View receipt','За день':'By day','За рейс':'By route'}
+			az:{'Рабочее меню':'İş menyusu','Период отчета':'Hesabat dövrü','В кассу':'Kassaya','Добавить магазин':'Mağaza əlavə et','Название магазина':'Mağazanın adı','Список магазинов':'Mağazaların siyahısı','Выберите рейс и магазин':'Reys və mağaza seçin','Добавить продукт':'Məhsul əlavə et','Название продукта':'Məhsulun adı','Базовая цена':'Baza qiyməti','Утро':'Səhər','День':'Gün','Вечер':'Axşam','Поставка, шт.':'Təchizat, əd.','Возврат, шт.':'Qaytarma, əd.','Сумма за рейс':'Reys üzrə məbləğ','Сумма за день':'Günlük məbləğ','В наличные':'Nağd','В долг':'Borca','Отмена':'Ləğv et','Сохранить':'Yadda saxla','Удалить':'Sil','Общая задолженность':'Ümumi borc','Наличность к сдаче':'Təhvil veriləcək nağd pul','Выплаты долгов':'Borc ödənişləri','Выплаты':'Ödənişlər','Касса':'Kassa','Общие продажи':'Ümumi satış','Имя поставщика':'Təchizatçının adı','Язык':'Dil','Валюта':'Valyuta','Темная тема':'Qaranlıq mövzu','Скачать PDF':'PDF yüklə','↓ Скачать PDF':'↓ PDF yüklə','Не распечатывать':'Çap etmə','Данные по магазинам и рейсам':'Mağazalar və reyslər üzrə məlumatlar','Сводка':'Xülasə','Ч/Б режим':'Ağ-qara rejim','Продажи за месяц':'Aylıq satış','Продажи за день':'Günlük satış','Количество':'Miqdar','Цена':'Qiymət','Сумма':'Məbləğ','Магазины':'Mağazalar','Цены':'Qiymətlər','Итого':'Cəmi','Возвраты':'Qaytarmalar','Долг':'Borc','Подарки по магазинам':'Mağazalar üzrə hədiyyələr','Посмотреть чек':'Qəbzə bax','За день':'Gün üzrə','За рейс':'Reys üzrə'},
+			en:{'Рабочее меню':'Workspace menu','Период отчета':'Report period','В кассу':'Cash summary','Добавить магазин':'Add store','Название магазина':'Store name','Список магазинов':'Store list','Выберите рейс и магазин':'Choose a route and store','Добавить продукт':'Add product','Название продукта':'Product name','Базовая цена':'Base price','Утро':'Morning','День':'Day','Вечер':'Evening','Поставка, шт.':'Delivered, units','Возврат, шт.':'Returns, units','Сумма за рейс':'Route total','Сумма за день':'Daily total','В наличные':'Cash','В долг':'Credit','Отмена':'Undo','Сохранить':'Save','Удалить':'Delete','Общая задолженность':'Total debt','Наличность к сдаче':'Cash to hand over','Выплаты долгов':'Debt payments','Выплаты':'Payments','Касса':'Cash','Общие продажи':'Total sales','Имя поставщика':'Supplier name','Язык':'Language','Валюта':'Currency','Темная тема':'Dark theme','Скачать PDF':'Download PDF','↓ Скачать PDF':'↓ Download PDF','Не распечатывать':'Do not print','Данные по магазинам и рейсам':'Store and route data','Сводка':'Summary','Ч/Б режим':'B&W mode','Продажи за месяц':'Monthly sales','Продажи за день':'Sales for the day','Количество':'Quantity','Цена':'Price','Сумма':'Amount','Магазины':'Stores','Цены':'Prices','Итого':'Total','Возвраты':'Returns','Долг':'Debt','Подарки по магазинам':'Gifts by store','Посмотреть чек':'View receipt','За день':'By day','За рейс':'By route'}
 		};
 		const extraWords={
-			az:{'Управление данными':'Məlumatların idarə edilməsi','Общие настройки':'Ümumi parametrlər','Информация о пользователях':'İstifadəçi məlumatları','Имя экспедитора':'Ekspeditorun adı','Черно-белый режим печати':'Çap üçün ağ-qara rejim','Экспортировать данные':'Məlumatları ixrac et','Импортировать данные':'Məlumatları idxal et','Очистить все данные':'Bütün məlumatları sil','Финансовые показатели и отчеты':'Maliyyə göstəriciləri və hesabatlar','Управление магазинами и ценами':'Mağazaların və qiymətlərin idarə edilməsi','Поставки по магазинам':'Mağazalara tədarük','Каталог продукции и цены':'Məhsul kataloqu və qiymətlər','Загрузки и остатки в машине':'Maşındakı yüklər və qalıqlar','Таблица по магазинам и рейсам':'Mağaza və reys cədvəli','Подарки магазинам':'Mağazalara hədiyyələr','Чеки по продажам в долг':'Borc satışlarının qəbzləri','Язык, печать и данные':'Dil, çap və məlumatlar','Оплачено наличными за дату':'Tarix üzrə nağd ödənilib','Историческая задолженность':'Tarixi borc','Пай, к учету':'Hədiyyə qeydi','Продажи выбранного рейса':'Seçilmiş reys üzrə satış','Текущий долг:':'Cari borc:','Чек за рейс':'Reys üzrə qəbz','Неполученных фактур нет':'Götürülməmiş faktura yoxdur','Добавьте продукт с названием и базовой ценой':'Məhsul adı və baza qiyməti əlavə edin','Сначала добавьте магазины в разделе «Магазины»':'Əvvəlcə «Mağazalar» bölməsində mağaza əlavə edin','Загрузки и остатки':'Yüklər və qalıqlar','Всего загружено':'Cəmi yüklənib','В машине':'Maşında','Доставлено':'Çatdırılıb','Итого':'Cəmi','Сумма операции':'Əməliyyat məbləği','Текущая задолженность':'Cari borc','Внести платеж (уменьшить долг)':'Ödəniş et (borcu azalt)','Добавить к долгу':'Borca əlavə et','Поставка еще не сохранена.':'Tədarük hələ saxlanmayıb.','Сохранено:':'Saxlanılıb:'},
-				 en:{'Управление данными':'Data management','Общие настройки':'General settings','Информация о пользователях':'User information','Имя экспедитора':'Expeditor name','Черно-белый режим печати':'Black-and-white printing','Экспортировать данные':'Export data','Импортировать данные':'Import data','Очистить все данные':'Clear all data','Финансовые показатели и отчеты':'Financial overview and reports','Управление магазинами и ценами':'Store and price management','Поставки по магазинам':'Deliveries to stores','Каталог продукции и цены':'Product catalog and prices','Загрузки и остатки в машине':'Truck loads and remaining stock','Таблица по магазинам и рейсам':'Store and route table','Подарки магазинам':'Gifts to stores','Чеки по продажам в долг':'Credit sale receipts','Язык, печать и данные':'Language, printing, and data','Оплачено наличными за дату':'Cash paid for date','Историческая задолженность':'Historical debt','Пай, к учету':'Gift reminder','Продажи выбранного рейса':'Selected route sales','Текущий долг:':'Current debt:','Чек за рейс':'Receipt by route','Неполученных фактур нет':'No uncollected invoices','Добавьте продукт с названием и базовой ценой':'Add a product name and base price','Сначала добавьте магазины в разделе «Магазины»':'Add stores in the Stores section first','Загрузки и остатки':'Loads and remaining stock','Всего загружено':'Total loaded','В машине':'In truck','Доставлено':'Delivered','Итого':'Total','Сумма операции':'Transaction amount','Текущая задолженность':'Current debt','Внести платеж (уменьшить долг)':'Make payment (reduce debt)','Добавить к долгу':'Add to debt','Поставка еще не сохранена.':'Delivery has not been saved.','Сохранено:':'Saved:'}
+			az:{'Общие настройки':'Ümumi parametrlər','Информация о пользователях':'İstifadəçi məlumatları','Имя экспедитора':'Ekspeditorun adı','Черно-белый режим печати':'Çap üçün ağ-qara rejim','Финансовые показатели и отчеты':'Maliyyə göstəriciləri və hesabatlar','Управление магазинами и ценами':'Mağazaların və qiymətlərin idarə edilməsi','Поставки по магазинам':'Mağazalara tədarük','Каталог продукции и цены':'Məhsul kataloqu və qiymətlər','Загрузки и остатки в машине':'Maşındakı yüklər və qalıqlar','Таблица по магазинам и рейсам':'Mağaza və reys cədvəli','Подарки магазинам':'Mağazalara hədiyyələr','Чеки по продажам в долг':'Borc satışlarının qəbzləri','Язык, печать и данные':'Dil, çap və məlumatlar','Оплачено наличными за дату':'Tarix üzrə nağd ödənilib','Историческая задолженность':'Tarixi borc','Пай, к учету':'Hədiyyə qeydi','Продажи выбранного рейса':'Seçilmiş reys üzrə satış','Текущий долг:':'Cari borc:','Чек за рейс':'Reys üzrə qəbz','Неполученных фактур нет':'Götürülməmiş faktura yoxdur','Добавьте продукт с названием и базовой ценой':'Məhsul adı və baza qiyməti əlavə edin','Сначала добавьте магазины в разделе «Магазины»':'Əvvəlcə «Mağazalar» bölməsində mağaza əlavə edin','Загрузки и остатки':'Yüklər və qalıqlar','Всего загружено':'Cəmi yüklənib','В машине':'Maşında','Доставлено':'Çatdırılıb','Итого':'Cəmi','Сумма операции':'Əməliyyat məbləği','Текущая задолженность':'Cari borc','Внести платеж (уменьшить долг)':'Ödəniş et (borcu azalt)','Добавить к долгу':'Borca əlavə et','Поставка еще не сохранена.':'Tədarük hələ saxlanmayıb.','Сохранено:':'Saxlanılıb:'},
+				 en:{'Общие настройки':'General settings','Информация о пользователях':'User information','Имя экспедитора':'Expeditor name','Черно-белый режим печати':'Black-and-white printing','Финансовые показатели и отчеты':'Financial overview and reports','Управление магазинами и ценами':'Store and price management','Поставки по магазинам':'Deliveries to stores','Каталог продукции и цены':'Product catalog and prices','Загрузки и остатки в машине':'Truck loads and remaining stock','Таблица по магазинам и рейсам':'Store and route table','Подарки магазинам':'Gifts to stores','Чеки по продажам в долг':'Credit sale receipts','Язык, печать и данные':'Language, printing, and data','Оплачено наличными за дату':'Cash paid for date','Историческая задолженность':'Historical debt','Пай, к учету':'Gift reminder','Продажи выбранного рейса':'Selected route sales','Текущий долг:':'Current debt:','Чек за рейс':'Receipt by route','Неполученных фактур нет':'No uncollected invoices','Добавьте продукт с названием и базовой ценой':'Add a product name and base price','Сначала добавьте магазины в разделе «Магазины»':'Add stores in the Stores section first','Загрузки и остатки':'Loads and remaining stock','Всего загружено':'Total loaded','В машине':'In truck','Доставлено':'Delivered','Итого':'Total','Сумма операции':'Transaction amount','Текущая задолженность':'Current debt','Внести платеж (уменьшить долг)':'Make payment (reduce debt)','Добавить к долгу':'Add to debt','Поставка еще не сохранена.':'Delivery has not been saved.','Сохранено:':'Saved:'}
 		};
 		Object.assign(extraWords.az,{'Чеки по продажам':'Satış qəbzləri','Чеки по продажам, которые еще не забрали':'Hələ götürülməmiş satış qəbzləri','Ожидают получения':'Götürülməyi gözləyir','Все магазины':'Bütün mağazalar'});
 		Object.assign(extraWords.en,{'Чеки по продажам':'Sales receipts','Чеки по продажам, которые еще не забрали':'Sales receipts that have not been collected yet','Ожидают получения':'Awaiting collection','Все магазины':'All stores'});
@@ -1115,17 +1143,13 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		function flushDeliverySave(){if(deliverySaveTimer!==null){clearTimeout(deliverySaveTimer);deliverySaveTimer=null}if(!deliveryDirty)return;try{if(cloud.timer!==null){clearTimeout(cloud.timer);cloud.timer=null}if(cloud.dirty&&!cloud.pending&&!cloud.sending)cloud.enqueue(false,true);deliveryDirty=false}catch(error){console.error(error);toast('Не удалось сохранить поставку на устройстве')}}
 		function scheduleDeliverySave(){deliveryDirty=true;cloud.dirty=true;try{persistActive()}catch(error){console.error(error);toast('Не удалось сохранить поставку на устройстве')}if(deliverySaveTimer!==null)clearTimeout(deliverySaveTimer);deliverySaveTimer=setTimeout(()=>{flushDeliverySave();renderClients();renderResults();renderSummary()},1000)}
 		function leavePage(){flushDeliverySave();cloud.exit()}
-		function backupState(){removeEmptyReports(state);return {...state,lastBackupAt:readLastBackup(),backupWorkspace:cloud.workspace||null}}
-		function readLastBackup(){return state.lastBackupAt||null}
-		function markBackupExport(){const value=new Date().toISOString();state.lastBackupAt=value;save();renderBackupWarning()}
-		function renderBackupWarning(){const value=readLastBackup(),time=Date.parse(value||''),stale=!Number.isFinite(time)||Date.now()-time>7*24*60*60*1000,language=state.settings.language||'ru',words={ru:{never:'Сделайте резервную копию, последняя была: никогда.',last:'Сделайте резервную копию, последняя была:'},az:{never:'Ehtiyat nüsxə yaradın, sonuncusu: heç vaxt.',last:'Ehtiyat nüsxə yaradın, sonuncusu:'},en:{never:'Make a backup; the last backup was: never.',last:'Make a backup; the last backup was:'}}[language];document.querySelectorAll('[data-backup-warning]').forEach(el=>{el.classList.toggle('hidden',!stale);el.textContent=stale?(Number.isFinite(time)?`${words.last} ${new Intl.DateTimeFormat(locale(),{dateStyle:'medium',timeStyle:'short'}).format(new Date(time))}.`:words.never):''})}
 		function seedLegacyDebts(reports){state.debtEntries=debtLedgerFor({...state,reports})}
 		function setReportDebt(report){state.debtEntries=debtLedgerFor(state);const key=report.id||`${report.storeId}|${report.date}|${report.trip}`,amount=report.paymentType==='debt'||report.paymentType==='cash'?(report.debtAmount==null?(report.paymentType==='debt'?(report.items?reportTotal(report):Number(report.archivedTotal??report.archiveDisplayTotal)||0):0):Number(report.debtAmount)||0):0;if(amount)state.debtEntries[key]={storeId:report.storeId,date:report.date,amount};else delete state.debtEntries[key]}
 		function reconcileReportDebts(){state.debtEntries=debtLedgerFor(state)}
 		function allReports(){return state.reports}
 		function allDrafts(){return state.deliveryDrafts}
 		function draftsFor(date){return recordsForDate(date,'deliveryDrafts')}
-		function initializeStorage(){if(storageLoadError)return;try{const hadEmpty=state.reports.length;removeEmptyReports(state);if(state.reports.length<hadEmpty){persistState(true);console.log('Migration: cleaned up empty reports from prior import')}reconcileReportDebts()}catch(error){console.error(error);toast('Не удалось обработать данные Supabase.');}}
+		function initializeStorage(){if(storageLoadError)return;try{const hadEmpty=state.reports.length;removeEmptyReports(state);if(state.reports.length<hadEmpty){persistState(true);console.log('Migration: cleaned up empty reports')}reconcileReportDebts()}catch(error){console.error(error);toast('Не удалось обработать данные Supabase.');}}
 		function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),3000)}
 		function priceEffectiveDate(){return today()}
 		function priceDateNote(date){return ({ru:`Цены применяются с ${dateText(date)}, включая эту дату.`,az:`Qiymətlər ${dateText(date)} tarixindən, həmin tarix daxil olmaqla tətbiq olunur.`,en:`Prices apply from ${dateText(date)}, including that date.`})[state.settings.language]||`Цены применяются с ${dateText(date)}, включая эту дату.`}
@@ -1261,8 +1285,8 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		function allDebt(date){return roundCurrency(state.stores.reduce((sum,store)=>sum+Math.max(0,debtAt(store.id,date)),0))}
 		function refreshDebtViews(storeId,date){const deliveryVisible=!$('delivery-screen').classList.contains('hidden')&&selectedStoreId===storeId;renderClients();renderStores();renderResults();renderSummary();if(deliveryVisible){renderDelivery();renderDeliveryDebtStatus()}}
 		function formatUnits(n){return `${Number(n)||0} шт.`}
-		function setLogoutVisible(visible){document.querySelectorAll('[data-cloud-logout]').forEach(button=>button.classList.toggle('hidden',!visible))}
-		function applySettings(){document.body.classList.toggle('light',!state.settings.dark);document.documentElement.lang=state.settings.language==='az'?'az':state.settings.language==='en'?'en':'ru';document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=tr(el.dataset.i18n));$('app-version').textContent=APP_VERSION;renderBackButton();$('setting-language').value=state.settings.language;$('setting-currency').value=state.settings.currency;$('setting-dark').checked=!!state.settings.dark;$('setting-mono').checked=!!state.settings.monoPrint;for(const [id,key] of [['setting-expeditor','expeditor'],['setting-supplier','supplier'],['summary-supplier','supplier']])if(document.activeElement!==$(id)&&Date.now()-Number($(id).dataset.editAt||0)>=2000)$(id).value=state.settings[key]||'';$('range-description').textContent=resultsRangeDescription();$('range-toggle').title=tr('results_select_period');$('range-opener').setAttribute('aria-expanded',String(!$('range-fields').classList.contains('hidden')));renderRangeCalendar();document.body.classList.toggle('mono-print',!!state.settings.monoPrint);renderBackupWarning();renderHistoryControl();if(storageFailure)storageWarning(storageFailure);translatePage()}
+		function setLogoutVisible(visible){$('cloud-logout').classList.toggle('hidden',!visible)}
+		function applySettings(){document.body.classList.toggle('light',!state.settings.dark);document.documentElement.lang=state.settings.language==='az'?'az':state.settings.language==='en'?'en':'ru';document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=tr(el.dataset.i18n));$('app-version').textContent=APP_VERSION;renderBackButton();$('setting-language').value=state.settings.language;$('setting-currency').value=state.settings.currency;$('setting-dark').checked=!!state.settings.dark;$('setting-mono').checked=!!state.settings.monoPrint;for(const [id,key] of [['setting-expeditor','expeditor'],['setting-supplier','supplier'],['summary-supplier','supplier']])if(document.activeElement!==$(id)&&Date.now()-Number($(id).dataset.editAt||0)>=2000)$(id).value=state.settings[key]||'';$('range-description').textContent=resultsRangeDescription();$('range-toggle').title=tr('results_select_period');$('range-opener').setAttribute('aria-expanded',String(!$('range-fields').classList.contains('hidden')));renderRangeCalendar();document.body.classList.toggle('mono-print',!!state.settings.monoPrint);renderHistoryControl();if(storageFailure)storageWarning(storageFailure);translatePage()}
 		function pageTitle(view){const keys={home:'page_home',results:'page_results',stores:'page_stores',clients:'page_clients',deputy:'page_deputy',products:'page_products',warehouse:'page_warehouse',summary:'page_summary',reconciliation:'page_reconciliation',gifts:'page_gifts',invoices:'page_invoices',settings:'page_settings'};return tr(keys[view]||view)}
 		function renderBackButton(){const button=$('delivery-back-top'),label=({ru:'Назад',az:'Geri',en:'Back'})[state.settings.language]||'Назад';button.textContent=`← ${label}`;button.setAttribute('aria-label',label);button.disabled=activeView==='home'}
 		function goBack(){
@@ -1322,7 +1346,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 			else deliveryTrip=trip;
 			if(selectedWarehouseTrip!==trip&&$('warehouse-date')?.value===date)selectedWarehouseTrip=trip;
 		}
-		function selectTrip(trip,date=tripSelectionDate()){if(!state.trips.includes(trip))return;selectedTrip=trip;selectedWarehouseTrip=trip;deliveryTrip=trip;state.selectedTrip=trip;state.selectedTripDate=date;save();renderClients();if(activeView==='warehouse')renderWarehouse()}
+		function selectTrip(trip,date=tripSelectionDate()){if(!state.trips.includes(trip))return;selectedTrip=trip;selectedWarehouseTrip=trip;deliveryTrip=trip;state.selectedTrip=trip;state.selectedTripDate=date;if(!deputyReadOnly())save();renderClients();if(activeView==='warehouse')renderWarehouse()}
 		function openClientWarehouse(){const deliveryActive=activeView==='clients'&&selectedStoreId&&!$('delivery-screen').classList.contains('hidden'),date=deliveryActive?$('delivery-date').value:$('client-date').value;warehouseDeliveryReturn=deliveryActive?{storeId:selectedStoreId,date,trip:deliveryTrip,scroll:window.scrollY}:null;selectedWarehouseTrip=selectedTrip;$('warehouse-date').value=date||today();navTo('warehouse')}
 		function storeRouteStatus(storeId,date){
 			if(reportsFor(date,storeId).some(report=>report.paymentStatusDefined!==false&&(report.paymentType==='cash'||report.paymentType==='debt')))return 'paid';
@@ -1373,7 +1397,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		function deliveryDraftKey(storeId=selectedStoreId,date=$('delivery-date').value||today(),trip=deliveryTrip){return `${storeId}|${date}|${trip}`}
 		// An explicitly cleared delivery must override a locked report in sales without changing its payment history.
 		function saveDeliveryDraft(){
-			const key=deliveryDraftKey(),date=$('delivery-date').value||today();if(denyHistory(date)||!routeCanEdit(date,deliveryTrip))return;
+			const key=deliveryDraftKey(),date=$('delivery-date').value||today();if(denyDeputyWrite()||denyHistory(date)||!routeCanEdit(date,deliveryTrip))return;
 			const items=readDeliveryItems(),report=matchingReport(),draft=state.deliveryDrafts.find(item=>item.key===key),isEmpty=items.every(item=>!item.issued&&!item.returned);
 			if(isEmpty){
 				if(draft||report){const cleared={key,storeName:storeById(selectedStoreId)?.name||'',items:[],cleared:true,createdAt:draft?.createdAt||Date.now(),updatedAt:Date.now()};if(draft)Object.assign(draft,cleared);else state.deliveryDrafts.push(cleared)}
@@ -1386,7 +1410,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		function deliveryDayTotal(date,storeId){return state.trips.reduce((sum,trip)=>{const draft=draftsFor(date).find(item=>item.key===deliveryDraftKey(storeId,date,trip));if(draft)return sum+draft.items.reduce((amount,item)=>amount+soldQty(item)*Number(item.price||0),0);const report=matchingReport(storeId,date,trip);return sum+(report?reportTotal(report):0)},0)}
 		function calcDelivery(){const items=readDeliveryItems(),report=matchingReport(),draft=draftsFor($('delivery-date').value||today()).find(item=>item.key===deliveryDraftKey()),route=report?.itemsArchived&&!draft?.items?.length?reportTotal(report):items.reduce((s,i)=>s+soldQty(i)*i.price,0),date=$('delivery-date').value||today(),day=deliveryDayTotal(date,selectedStoreId);$('route-sum').textContent=money(route);$('client-day-sum').textContent=money(day);}
 		function saveDelivery(type){
-			const store=storeById(selectedStoreId);if(!store)return;const date=$('delivery-date').value||today();if(denyHistory(date))return;if(deliveryDayLocked(date,store.id)){toast(({ru:'Перевод за день уже зафиксирован. Сначала нажмите «Отмена».',az:'Gün üçün köçürmə artıq təsdiqlənib. Əvvəlcə «Ləğv et» seçin.',en:'The day’s transfer is already confirmed. Select Cancel first.'})[state.settings.language]||'Перевод за день уже зафиксирован. Сначала нажмите «Отмена».');return}if(!routeCanEdit(date,deliveryTrip)){toast(clientLoadWords().notice);return}const currentItems=readDeliveryItems();
+			const store=storeById(selectedStoreId);if(!store||denyDeputyWrite())return;const date=$('delivery-date').value||today();if(denyHistory(date))return;if(deliveryDayLocked(date,store.id)){toast(({ru:'Перевод за день уже зафиксирован. Сначала нажмите «Отмена».',az:'Gün üçün köçürmə artıq təsdiqlənib. Əvvəlcə «Ləğv et» seçin.',en:'The day’s transfer is already confirmed. Select Cancel first.'})[state.settings.language]||'Перевод за день уже зафиксирован. Сначала нажмите «Отмена».');return}if(!routeCanEdit(date,deliveryTrip)){toast(clientLoadWords().notice);return}const currentItems=readDeliveryItems();
 			if(currentItems.some(item=>!Number.isInteger(item.issued)||!Number.isInteger(item.returned)||item.returned<0||item.issued<0)){toast('Количество и возврат должны быть целыми неотрицательными числами');return}
 			const prefix=`${store.id}|${date}|`,drafts=state.deliveryDrafts.filter(draft=>draft.key.startsWith(prefix)),routeItems=new Map();
 			for(const report of state.reports.filter(item=>item.storeId===store.id&&item.date===date))routeItems.set(report.trip,report.items);
@@ -1627,7 +1651,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		function updateDebtCancelButton(storeId,date,type){const button=document.querySelector('[data-debt-cancel]');if(!button)return;const latest=latestDebtAction(storeId,date,type),label=({ru:'Отмена',az:'Ləğv et',en:'Undo'})[state.settings.language]||'Отмена';button.disabled=!latest;button.classList.toggle('hidden',!latest);button.textContent=latest?`${label} · ${money(latest.amount)}`:label}
 		function openDebtModal(storeId,mode='add',date=$('delivery-date').value||today()){if(denyHistory(date))return;const store=storeById(storeId);if(!store)return;const words=deliveryDebtWords(),canUndo=!!latestDebtAction(storeId,date,mode),title=mode==='payment'?words.payment:words.add,actions=mode==='payment'?`<button type="button" class="btn btn-green" data-debt-action="payment" data-store-id="${safe(storeId)}" data-action-date="${date}">− ${safe(words.payment)}</button>`:`<button type="button" class="btn btn-red" data-debt-action="add" data-store-id="${safe(storeId)}" data-action-date="${date}">+ ${safe(words.add)}</button>`;openModal(`<div class="modal-head"><h2>${safe(title)}</h2><button type="button" class="btn-icon" data-close>×</button></div><div class="modal-body"><div class="stat red" style="text-align:center"><div class="stat-label">Текущая задолженность · ${safe(store.name)}</div><div class="stat-value money-red" id="modal-debt-value">${debtDisplay(debtAt(storeId,date))}</div><div class="stat-sub">На дату · ${dateText(date)}</div></div><div class="field" style="margin-top:18px"><label>Сумма операции</label><input type="number" id="debt-operation-amount" min="0.01" step="0.01" placeholder="0.00"></div><div class="modal-actions">${actions}<button type="button" class="btn btn-gray${canUndo?'':' hidden'}" data-debt-cancel="${safe(mode)}" data-store-id="${safe(storeId)}" data-action-date="${date}" ${canUndo?'':'disabled'}>Отмена</button></div><div id="debt-action-status" class="panel-note" role="status" style="margin-top:12px;min-height:18px"></div></div>`);updateDebtCancelButton(storeId,date,mode)}
 		function recordDebtAction(storeId,date,type){
-			if(denyHistory(date))return;const status=$('debt-action-status'),amount=Number($('debt-operation-amount').value),before=debtAt(storeId,date);if(status)status.textContent='Проверяю сумму и сохраняю операцию…';
+			if(denyDeputyWrite()||denyHistory(date))return;const status=$('debt-action-status'),amount=Number($('debt-operation-amount').value),before=debtAt(storeId,date);if(status)status.textContent='Проверяю сумму и сохраняю операцию…';
 			if(!Number.isFinite(amount)||amount<=0){if(status)status.textContent='Введите сумму больше нуля.';toast('Введите сумму больше нуля');return}
 			const action={id:uid(),storeId,date,type,amount};state.debtTransactions.push(action);
 			try{persistState()}catch{state.debtTransactions.pop();if(status)status.textContent='Не удалось сохранить операцию в браузере.';toast('Не удалось сохранить платеж в памяти браузера');return}
@@ -1734,8 +1758,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		}
 		function downloadSummaryPDF(){return reportDataReady().then(fresh=>{if(fresh)downloadSummaryData()})}
 		function downloadSummaryData(){try{const canvas=summaryCanvas(),encoded=canvas.toDataURL('image/jpeg',.94).split(',')[1],binary=atob(encoded),jpeg=new Uint8Array(binary.length);for(let index=0;index<binary.length;index++)jpeg[index]=binary.charCodeAt(index);const blob=pdfFromJpeg(jpeg,canvas.width,canvas.height,true,true,false,10,70,'A3'),url=URL.createObjectURL(blob),link=document.createElement('a'),filename=`svodka-${$('summary-date').value||today()}.pdf`;link.href=url;link.download=filename;link.style.display='none';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);toast('PDF сводки скачивается')}catch(error){console.error(error);toast('Не удалось создать PDF сводки')}}
-		function deleteBadDeliveries(state){const validTrips=new Set((state.trips||defaults.trips).map(deliveryTripLabel).filter(Boolean));for(const [field,isDraft] of [['reports',false],['deliveryDrafts',true]]){if(!Array.isArray(state[field]))continue;const before=state[field].length;state[field]=state[field].filter(record=>{const reasons=badDeliveryReasons(record,isDraft,validTrips);if(!reasons.length)return true;console.warn('Deleted bad delivery',record?.key||record?.id||'unknown',reasons.join('; '));return false});if(before>state[field].length)console.warn(`Deleted ${before-state[field].length} bad delivery records`)}return state}
-		function initialize(){deleteBadDeliveries(state);cleanDeliveryState(state);$('app-version-display').textContent='v'+APP_VERSION;setCalendarDate(today());selectedTrip=tripForDate(today());deliveryTrip=selectedTrip;selectedWarehouseTrip=selectedTrip;$('top-today').textContent=new Intl.DateTimeFormat(locale(),{weekday:'short',day:'numeric',month:'long'}).format(new Date());applySettings();renderBackupWarning();renderHome();renderProducts();renderStores();renderClients();renderWarehouse();renderSummary();renderResults();renderGifts();renderInvoices();renderReconciliation();restoreManualDrafts()}
+		function initialize(){cleanDeliveryState(state);$('app-version-display').textContent='v'+APP_VERSION;setCalendarDate(today());selectedTrip=tripForDate(today());deliveryTrip=selectedTrip;selectedWarehouseTrip=selectedTrip;$('top-today').textContent=new Intl.DateTimeFormat(locale(),{weekday:'short',day:'numeric',month:'long'}).format(new Date());applySettings();renderHome();renderProducts();renderStores();renderClients();renderWarehouse();renderSummary();renderResults();renderGifts();renderInvoices();renderReconciliation();restoreManualDrafts()}
 		state.products.forEach((p,i)=>{if(p.order==null)p.order=i});state.stores.forEach((s,i)=>{if(s.order==null)s.order=i});
 		state.trips=['Утро','День','Вечер'];
 		document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>navTo(b.dataset.view));$('menu-toggle').onclick=()=> $('sidebar').classList.toggle('open');
@@ -1768,20 +1791,10 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 		$('print-summary').onclick=downloadSummaryPDF;$('mono-print').onchange=()=>{state.settings.monoPrint=$('mono-print').checked;save();applySettings()};$('summary-supplier').oninput=()=>{if(state.settings.supplier===$('summary-supplier').value)return;state.settings.supplier=$('summary-supplier').value;save(true);renderSummary()};$('summary-supplier').onchange=()=>{if(state.settings.supplier!==$('summary-supplier').value){state.settings.supplier=$('summary-supplier').value;save(true)}renderSummary()};
 		['setting-language','setting-currency','setting-dark','setting-mono','setting-expeditor','setting-supplier'].forEach(id=>{const update=()=>{const settings={language:$('setting-language').value,currency:$('setting-currency').value,dark:$('setting-dark').checked,monoPrint:$('setting-mono').checked,expeditor:$('setting-expeditor').value,supplier:$('setting-supplier').value};if(Object.entries(settings).every(([key,value])=>state.settings[key]===value))return;Object.assign(state.settings,settings);save();applySettings();$('crumb-title').textContent=pageTitle(activeView);renderHome();renderResults();renderClients();renderStores();renderWarehouse();renderSummary();renderInvoices()};$(id).onchange=update;if(id==='setting-expeditor'||id==='setting-supplier')$(id).oninput=update});
 		$('setting-language').addEventListener('change',()=>{translatePage();renderHome();renderReconciliation()});$('setting-currency').addEventListener('change',()=>{renderProducts();renderStores();renderWarehouse();renderSummary();renderGifts();renderClients()});
-		$('settings-history-title').addEventListener('click',()=>{if(cloud.isDeputy)return;const now=Date.now();historyTitleTaps=now-historyTitleLastTap<800?historyTitleTaps+1:1;historyTitleLastTap=now;if(historyTitleTaps===3){historyTitleTaps=0;revealHistoryControl()}});
-		$('settings-history-title').addEventListener('keydown',event=>{if(cloud.isDeputy||!['Enter',' '].includes(event.key))return;event.preventDefault();if(!event.repeat)revealHistoryControl()});
+		$('settings-history-title').addEventListener('click',()=>{if(deputyReadOnly())return;const now=Date.now();historyTitleTaps=now-historyTitleLastTap<800?historyTitleTaps+1:1;historyTitleLastTap=now;if(historyTitleTaps===3){historyTitleTaps=0;revealHistoryControl()}});
+		$('settings-history-title').addEventListener('keydown',event=>{if(deputyReadOnly()||!['Enter',' '].includes(event.key))return;event.preventDefault();if(!event.repeat)revealHistoryControl()});
 		$('settings-history-toggle').onclick=toggleHistoryControl;
-		function backupBlob(){flushDeliverySave();return new Blob([JSON.stringify(backupState(),null,2)],{type:'application/json'})}
-		function exportBackup(){
-			const filename=`hlebny-uchet-${today()}.json`,blob=backupBlob();
-			try{if(navigator.share&&navigator.canShare&&typeof File!=='undefined'){const file=new File([blob],filename,{type:'application/json'});if(navigator.canShare({files:[file]})){navigator.share({files:[file],title:'Резервная копия учета'}).then(()=>{markBackupExport();toast('Файл передан')}).catch(error=>{if(error.name!=='AbortError')downloadBackup(blob,filename)});return}}}catch{}
-			downloadBackup(blob,filename);
-		}
-		function downloadBackup(blob,filename){try{const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename;link.style.display='none';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);markBackupExport();toast('Файл скачивается. Его можно отправить сменщику в WhatsApp');return true}catch(error){console.error(error);toast('Не удалось скачать резервную копию');return false}}
-		function readBackupFile(file){const readWithFileReader=()=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(reader.error||new Error('read failed'));reader.readAsText(file)});return typeof file.text==='function'?file.text().catch(()=>readWithFileReader()):readWithFileReader()}
-		function backupName(value){return typeof value==='string'?value.normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('ru'):''}
-		function backupTrip(value){return deliveryTripLabel(value)||value||'Утро'}
-		function backupReportKey(report){return report?.storeId&&report?.date?`${report.storeId}|${report.date}|${backupTrip(report.trip)}`:null}
+		function productNameKey(value){return typeof value==='string'?value.normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('ru'):''}
 		function productConflictId(error){
 			const message=typeof error?.message==='string'?error.message:'',match=message.match(/ACCOUNTING_PRODUCT_ID_CONFLICT:\s*([^\s,]+)/);
 			return match?match[1]:null;
@@ -1817,7 +1830,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 			const referenceName=source=>{if(!source)return null;if(Array.isArray(source)){for(const item of source){const name=referenceName(item);if(name)return name}return null}if(typeof source!=='object')return null;if((source.productId===id||source.product_id===id||source.product===id)&&typeof source.productName==='string'&&source.productName.trim())return source.productName;for(const item of Object.values(source)){const name=referenceName(item);if(name)return name}return null};
 			if(!oldProduct&&!sources.some(references)&&!references(base))return false;
 			const used=new Set([id,...sources.flatMap(source=>(source?.products||[]).map(item=>item?.id)),...((base?.products||[]).map(item=>item?.id)||[]),...((cloud.base?.products||[]).map(item=>item?.id)||[])]);
-			const productName=oldProduct?.name||sources.map(referenceName).find(Boolean),name=backupName(productName),safe=cloud.base?.products?.find(item=>item?.id!==id&&name&&backupName(item.name)===name);
+			const productName=oldProduct?.name||sources.map(referenceName).find(Boolean),name=productNameKey(productName),safe=cloud.base?.products?.find(item=>item?.id!==id&&name&&productNameKey(item.name)===name);
 			const repairKey=cloud.workspace?`${cloud.workspace}|${id}`:id;
 			let replacement=cloud.productRepairs?.get(repairKey)||safe?.id;
 			if(!replacement){do{replacement=uid()}while(!replacement||used.has(replacement))}
@@ -1838,189 +1851,8 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 			if(cloud.ready){cloud.dirty=true;cloud.failed=false;cloud.conflict=false;cloud.saveError=null;if(typeof clearStorageWarning==='function')clearStorageWarning();if(typeof persistLocal==='function')persistLocal(true)}
 			return true;
 		}
-		function remapBackup(imported,createId=uid,current={}){
-			const source=structuredClone(imported),stores=new Map(),products=new Map(),reports=new Map(),records=new Map(),reserved=new Set();
-			for(const key of ['archive','deliveryArchive']){const archive=source[key];if(archive?.packed&&typeof unpackArchive==='function'){const unpacked=unpackArchive(archive);source[key]={...archive,...unpacked,packed:false};if(archive.drafts)source[key].drafts=unpacked.deliveryDrafts;delete source[key].names;delete source[key].flags}}
-			const register=(map,key)=>{if(key==null||key==='')return key;reserved.add(String(key));if(!map.has(key)){let id;do{id=String(createId())}while(!id||reserved.has(id));reserved.add(id);map.set(key,id)}return map.get(key)};
-			const ref=(map,key)=>key==null||key===''?key:register(map,key);
-			const reportAlias=report=>report?.storeId&&report?.date?`${report.storeId}|${report.date}|${report.trip||'Утро'}`:null;
-			const archiveReports=()=>{const result=[];for(const key of ['archive','deliveryArchive']){const archive=source[key];if(!archive||typeof archive!=='object')continue;const unpacked=typeof unpackArchive==='function'?unpackArchive(archive):archive;if(Array.isArray(unpacked.reports))result.push(...unpacked.reports)}if(Array.isArray(source.archivedReports))result.push(...source.archivedReports);return result};
-			const allReports=[...(source.reports||[]),...archiveReports()];
-			const byName=(items)=>{const found=new Map();for(const item of items||[]){const name=backupName(item?.name);if(name&&item.id&&!found.has(name))found.set(name,item.id)}return found};
-			const currentStores=byName(current.stores),currentProducts=byName(current.products),sourceStores=new Map(),sourceProducts=new Map();
-			for(const report of current.reports||[]){const name=backupName(report.storeName);if(name&&report.storeId&&!currentStores.has(name))currentStores.set(name,report.storeId)}
-			for(const item of [...(source.stores||[]),...(source.products||[]),...allReports,...(source.loads||[]),...(source.gifts||[]),...(source.debtTransactions||[]),...(current.stores||[]),...(current.products||[]),...(current.reports||[])])if(item?.id)reserved.add(String(item.id));
-			for(const store of source.stores||[]){if(!store?.id)continue;const name=backupName(store.name),target=currentStores.get(name)||sourceStores.get(name);if(target)stores.set(store.id,target);else register(stores,store.id);if(name&&!sourceStores.has(name))sourceStores.set(name,stores.get(store.id))}
-			for(const product of source.products||[]){if(!product?.id)continue;const name=backupName(product.name),target=currentProducts.get(name)||sourceProducts.get(name);if(target)products.set(product.id,target);else register(products,product.id);if(name&&!sourceProducts.has(name))sourceProducts.set(name,products.get(product.id))}
-			const currentReports=new Map();for(const report of current.reports||[]){const key=backupReportKey(report);if(key&&report.id&&!currentReports.has(key))currentReports.set(key,report.id)}
-			for(const report of allReports){if(!report||typeof report!=='object')continue;const alias=reportAlias(report),id=report.id||alias,store=stores.get(report.storeId)||report.storeId,key=store&&report.date?`${store}|${report.date}|${backupTrip(report.trip)}`:null,target=currentReports.get(key);if(id){const mapped=target||register(reports,id);if(target)reports.set(id,target);if(alias)reports.set(alias,mapped)}}
-			const matchRecords=(field,kind,keyFor)=>{
-				const queue=new Map();for(const item of current[field]||[]){const key=keyFor(item);if(key&&item.id){if(!queue.has(key))queue.set(key,[]);queue.get(key).push(item.id)}}
-				for(const item of source[field]||[]){if(!item?.id)continue;const key=keyFor(item),matches=queue.get(key),target=matches?.shift();if(target)records.set(`${kind}:${item.id}`,target);else register(records,`${kind}:${item.id}`)}
-			};
-			const giftKey=item=>item?.storeId&&item?.date&&item?.trip&&item?.productId?`${stores.get(item.storeId)||item.storeId}|${item.date}|${backupTrip(item.trip)}|${products.get(item.productId)||item.productId}`:null;
-			const loadKey=item=>item?.date&&item?.trip&&item?.productId?`${item.date}|${backupTrip(item.trip)}|${products.get(item.productId)||item.productId}`:null;
-			const debtKey=item=>item?.storeId&&item?.date&&item?.type?`${stores.get(item.storeId)||item.storeId}|${item.date}|${item.type}|${Number(item.amount)||0}`:null;
-			matchRecords('loads','load',loadKey);matchRecords('gifts','gift',giftKey);matchRecords('debtTransactions','debt',debtKey);
-			const storeRef=value=>ref(stores,value),productRef=value=>ref(products,value);
-			const reportRef=value=>reports.has(value)?reports.get(value):ref(reports,value);
-			const composite=value=>{
-				if(typeof value!=='string'||!value.includes('|'))return value;
-				const parts=value.split('|'),first=parts[0];
-				if(first==='load'&&parts.length>=4){parts[3]=productRef(parts[3]);return parts.join('|')}
-				if(first==='network-price'&&parts.length>=4){parts[2]=productRef(parts[2]);return parts.join('|')}
-				if(first==='price'&&parts.length>=3){parts[1]=storeRef(parts[1]);parts[2]=productRef(parts[2]);return parts.join('|')}
-				if(first==='price-date'&&parts.length>=2){parts[1]=storeRef(parts[1]);return parts.join('|')}
-				if(first==='gift'&&parts.length>=5){parts[1]=storeRef(parts[1]);parts[4]=productRef(parts[4]);return parts.join('|')}
-				if(/^\d{4}-\d{2}-\d{2}$/.test(first)&&parts.length>=3){parts[2]=productRef(parts[2]);return parts.join('|')}
-				if(parts.length>=2&&/^\d{4}-\d{2}-\d{2}$/.test(parts[1])){parts[0]=storeRef(first);if(parts.length>=5&&['issued','returned'].includes(parts[3]))parts[4]=productRef(parts[4]);return parts.join('|')}
-				return value;
-			};
-			const productKeys=value=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).map(([key,item])=>[productRef(key),walk(item)])):value;
-			const keyed=(value,kind)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).map(([key,item])=>[kind==='debt'&&reports.has(key)?reports.get(key):kind==='debt'&&key.startsWith('entry:')?`entry:${reports.has(key.slice(6))?reports.get(key.slice(6)):composite(key.slice(6))}`:composite(key),walk(item)])):value;
-			const walk=value=>{
-				if(Array.isArray(value))return value.map(walk);
-				if(!value||typeof value!=='object')return value;
-				const result={};
-				for(const [key,item] of Object.entries(value)){
-					if(['storeId','store_id','shopId','shop_id'].includes(key))result[key]=storeRef(item);
-					else if(['productId','product_id'].includes(key))result[key]=productRef(item);
-					else if(['reportId','report_id','receiptId','receipt_id'].includes(key))result[key]=reportRef(item);
-					else if(['giftId','gift_id'].includes(key))result[key]=ref(records,`gift:${item}`);
-					else if(['transactionId','transaction_id','debtId','debt_id'].includes(key))result[key]=ref(records,`debt:${item}`);
-					else if(key==='receiptIds'&&Array.isArray(item))result[key]=item.map(reportRef);
-					else if(key==='key')result[key]=composite(item);
-					else if(key==='prices'||key==='priceHistory')result[key]=productKeys(item);
-					else if(key==='products'&&item&&typeof item==='object'&&!Array.isArray(item))result[key]=productKeys(item);
-					else if(key==='id')result[key]=reports.has(item)?reports.get(item):products.has(item)?products.get(item):item;
-					else if(key==='product'&&typeof item==='string'&&products.has(item))result[key]=products.get(item);
-					else if(key==='product'&&item&&typeof item==='object'&&item.id&&products.has(item.id))result[key]={...walk(item),id:products.get(item.id)};
-					else result[key]=walk(item);
-				}
-				return result;
-			};
-			const list=(field,kind)=>Array.isArray(source[field])?source[field].map(item=>{
-				if(!item||typeof item!=='object')return item;
-				const mapped=walk(item);
-				if(kind==='store'&&item.id)mapped.id=storeRef(item.id);
-				if(kind==='product'&&item.id)mapped.id=productRef(item.id);
-				if(kind==='report'){const alias=reportAlias(item);mapped.id=reportRef(item.id||alias);if(item.storeId&&item.date&&item.trip&&item.id===alias)mapped.id=reportRef(alias)}
-				if(kind==='draft'&&item.id)mapped.id=ref(records,`draft:${item.id}`);
-				if(['load','gift','debt'].includes(kind)&&item.id)mapped.id=ref(records,`${kind}:${item.id}`);
-				return mapped;
-			}):source[field];
-			const result=walk(source);
-			result.stores=list('stores','store');result.products=list('products','product');result.reports=list('reports','report');
-			result.deliveryDrafts=list('deliveryDrafts','draft');result.loads=list('loads','load');result.gifts=list('gifts','gift');result.debtTransactions=list('debtTransactions','debt');
-			if(source.debtEntries)result.debtEntries=keyed(source.debtEntries,'debt');
-			for(const key of ['receiptMetadata','receivedInvoices'])if(source[key])result[key]=keyed(source[key]);
-			if(source.uiDrafts)result.uiDrafts=Object.fromEntries(Object.entries(source.uiDrafts).map(([device,drafts])=>[device,keyed(drafts)]));
-			for(const key of ['archive','deliveryArchive']){
-				if(!source[key]||typeof source[key]!=='object')continue;
-				const archive=source[key],mapped=walk(archive);
-				for(const field of ['reports','deliveryDrafts','drafts'])if(Array.isArray(archive[field]))mapped[field]=archive[field].map(item=>{if(!item||typeof item!=='object')return item;const output=walk(item);if(field==='reports'){const alias=reportAlias(item);output.id=reportRef(item.id||alias)}else if(item.id)output.id=ref(records,`draft:${item.id}`);return output});
-				result[key]=mapped;
-			}
-			for(const key of ['archivedReports','archivedDeliveryDrafts'])if(Array.isArray(source[key]))result[key]=source[key].map(item=>{if(!item||typeof item!=='object')return item;const output=walk(item);if(key==='archivedReports'){const alias=reportAlias(item);output.id=reportRef(item.id||alias)}else if(item.id)output.id=ref(records,`draft:${item.id}`);return output});
-			delete result.backupWorkspace;
-			return result;
-		}
-		function normalizeBackup(imported,workspace=cloud.workspace,current=cloud.base||state){
-			if(!imported||typeof imported!=='object'||!Array.isArray(imported.products)||!Array.isArray(imported.stores)||!Array.isArray(imported.reports))throw new Error('invalid backup');
-			const sameWorkspace=!!workspace&&!!imported.backupWorkspace&&imported.backupWorkspace===workspace,source=sameWorkspace?structuredClone(imported):remapBackup(imported,uid,current);
-			delete source.backupWorkspace;
-			const normalized=normalizeState(source);normalized.trips=Array.isArray(imported.trips)&&imported.trips.length?imported.trips:defaults.trips;normalized.reports=normalized.reports.map(report=>({...report,trip:report.trip||'Утро',paymentType:report.paymentType||'cash',paymentStatusDefined:report.paymentStatusDefined??!!report.paymentType,invoiceReceived:!!report.invoiceReceived,locked:report.locked??true,items:Array.isArray(report.items)?report.items:[]}));fillMissingDeliveryDetails(normalized);removeEmptyReports(normalized);return normalized;
-		}
-		function parseBackupContent(content,workspace=cloud.workspace,current=cloud.base||state){let imported;try{imported=JSON.parse(String(content).replace(/^\uFEFF/,''))}catch{throw new Error('invalid JSON')}return normalizeBackup(imported,workspace,current)}
-		function mergeImportedState(previous,imported,source=imported){
-			const result={...previous,...imported},mergeList=(old,incoming,key,replace=false)=>{const values=new Map();for(const item of old||[]){const id=key(item);if(id&&!values.has(id))values.set(id,item)}for(const item of incoming||[]){const id=key(item);if(!id)continue;const before=values.get(id);values.set(id,before&&!replace?{...before,...item}:item)}return [...values.values()]};
-			const mergeNamed=(old,incoming)=>{const values=new Map();for(const item of old||[]){const name=backupName(item.name)||item.id;if(!values.has(name))values.set(name,item)}for(const item of incoming||[]){const name=backupName(item.name)||item.id,before=values.get(name);values.set(name,before?{...before,...item}:item)}return [...values.values()]};
-			result.stores=mergeNamed(previous.stores,imported.stores);result.products=mergeNamed(previous.products,imported.products);
-			result.reports=mergeList(previous.reports,imported.reports,backupReportKey,true);result.deliveryDrafts=mergeList(previous.deliveryDrafts,imported.deliveryDrafts,item=>item?.key,true);
-			result.loads=mergeList(previous.loads,imported.loads,item=>item?.date&&item?.trip&&item?.productId?`${item.date}|${backupTrip(item.trip)}|${item.productId}`:item?.id);
-			result.gifts=mergeList(previous.gifts,imported.gifts,item=>item?.storeId&&item?.date&&item?.trip&&item?.productId?`${item.storeId}|${item.date}|${backupTrip(item.trip)}|${item.productId}`:item?.id);
-			const stores=new Set((imported.stores||[]).map(item=>item.id)),reportStores=new Map();
-			for(const report of [...(previous.reports||[]),...(imported.reports||[])]){if(report.id)reportStores.set(report.id,report.storeId);const key=backupReportKey(report);if(key)reportStores.set(key,report.storeId)}
-			const storeNames=new Set((imported.stores||[]).map(item=>backupName(item.name)).filter(Boolean)),previousStores=new Map((previous.stores||[]).map(item=>[item.id,backupName(item.name)]));
-			for(const report of previous.reports||[])if(report.storeId&&report.storeName&&!previousStores.has(report.storeId))previousStores.set(report.storeId,backupName(report.storeName));
-			const entryStore=(key,entry)=>{const clean=key?.startsWith('entry:')?key.slice(6):key;return entry?.storeId||entry?.store_id||entry?.shopId||entry?.shop_id||reportStores.get(entry?.reportId)||reportStores.get(clean)||clean?.split('|')[0]};
-			const forStore=entry=>{const id=entry?.storeId||entry?.store_id||entry?.shopId||entry?.shop_id||reportStores.get(entry?.reportId),name=backupName(entry?.storeName)||previousStores.get(id);return stores.has(id)||storeNames.has(name)};
-			if(Array.isArray(source.debtTransactions))result.debtTransactions=[...(previous.debtTransactions||[]).filter(item=>!forStore(item)),...(imported.debtTransactions||[])];
-			else result.debtTransactions=previous.debtTransactions||[];
-			if(source.debtEntries&&typeof source.debtEntries==='object'&&!Array.isArray(source.debtEntries)){
-				const entries=Object.entries(previous.debtEntries||{}).filter(([key,entry])=>{const id=entryStore(key,entry);return !stores.has(id)&&!storeNames.has(backupName(entry?.storeName)||previousStores.get(id))});
-				result.debtEntries={...Object.fromEntries(entries),...(imported.debtEntries||{})};
-			}else result.debtEntries=previous.debtEntries||{};
-			if(source.networkPrices&&typeof source.networkPrices==='object')result.networkPrices={...(previous.networkPrices||{}),...(imported.networkPrices||{})};
-			if(source.monthlySalesArchive&&typeof source.monthlySalesArchive==='object')result.monthlySalesArchive={...(previous.monthlySalesArchive||{}),...(imported.monthlySalesArchive||{})};
-			for(const field of ['receiptMetadata','receivedInvoices'])if(source[field]&&typeof source[field]==='object')result[field]={...(previous[field]||{}),...(imported[field]||{})};
-			Object.assign(result,debtRecords(result));
-			if(source.debtEntries&&typeof source.debtEntries==='object'&&!Array.isArray(source.debtEntries))result.debtEntries=debtLedgerFor(result);
-			return result;
-		}
-		$('export-data').onclick=exportBackup;
-	$('delete-bad-delivery').onclick=()=>{
-		const validTrips=new Set((state.trips||defaults.trips).map(deliveryTripLabel).filter(Boolean));
-		let deleted=0;
-		const details=[];
-		
-		// Функция для проверки если запись битая
-		const isBadDelivery=(record,isDraft=false)=>{const reasons=badDeliveryReasons(record,isDraft,validTrips);return reasons.length?reasons:false};
-		
-		// Сканируем state.reports
-		if(state.reports&&Array.isArray(state.reports)){
-			state.reports=state.reports.filter(r=>{
-				const reasons=isBadDelivery(r);
-				if(reasons){
-					deleted++;
-					details.push(`reports: ${r.id||'no-id'} (${reasons.join(',')})`);
-					return false;
-				}
-				return true;
-			});
-		}
-		
-		// Сканируем state.deliveryDrafts
-		if(state.deliveryDrafts&&Array.isArray(state.deliveryDrafts)){
-			state.deliveryDrafts=state.deliveryDrafts.filter(r=>{
-				const reasons=isBadDelivery(r,true);
-				if(reasons){
-					deleted++;
-					details.push(`drafts: ${r.key||r.id||'no-id'} (${reasons.join(',')})`);
-					return false;
-				}
-				return true;
-			});
-		}
-		
-		if(deleted>0){
-			console.log('Deleted bad deliveries:',details);
-			persistState();
-			if(cloud.ready){
-				cloud.run();
-				cloud.dirty=true;
-			}
-			initialize();navTo('home');
-			alert(`✅ Удалено ${deleted} битых поставок:\n${details.join('\n')}\n\nИзменения отправлены в Supabase.`);
-			toast('Битые поставки удалены и синхронизированы');
-		}else{
-			alert('❌ Нет битых поставок для удаления');
-		}
-	};
-		$('import-data').onchange=async event=>{
-			const input=event.currentTarget,file=input.files&&input.files[0],status=$('import-status');if(!file)return;if(status)status.textContent='';
-			if(!confirm('Подтвердите действие: заменить данные приложения данными из выбранного файла?')){input.value='';return}
-			try{
-				const imported=JSON.parse(String(await readBackupFile(file)).replace(/^\uFEFF/,'')),nextState=normalizeBackup(imported),previous=state;if(!downloadBackup(backupBlob(),`hlebny-uchet-before-import-${today()}.json`))throw new Error('backup failed');nextState.lastBackupAt=readLastBackup();nextState.settings.deliveryHistoryLocked=previous.settings.deliveryHistoryLocked!==false;state=mergeImportedState(previous,nextState,imported);if(imported.debtEntries==null)seedLegacyDebts(nextState.reports);
-				try{persistState();if(cloud.pending)cloud.pending={...cloud.pending,importSnapshot:true};if(cloud.ready)persistLocal(true)}catch(error){console.error(error);state=previous;persistState();throw new Error('storage failed')}
-				initialize();navTo('home');const message=`Данные импортированы: ${state.stores.length} магазинов, ${state.products.length} продуктов, ${state.reports.length} отчетов`;if(status)status.textContent=message;toast(message);
-				if(cloud.ready){cloud.run();}
-			}catch(error){
-				const message=error instanceof SyntaxError||error.message==='invalid JSON'?'Файл поврежден или это не JSON. Скачайте экспорт заново и проверьте, что передан именно файл .json.':error.message==='invalid backup'?'В файле нет данных учета. Выберите JSON-файл экспорта приложения.':error.message==='storage failed'?'Не удалось сохранить данные на этом устройстве. Проверьте свободное место браузера.':error.message==='backup failed'?'Импорт остановлен: сначала не удалось скачать резервную копию текущих данных.':'Не удалось прочитать файл. Сохраните его в «Файлы» и повторите импорт.';if(status)status.textContent=message;toast(message);
-			}finally{input.value=''}
-		};
 		setCalendarDate(today());
-		function checkDate(){renderBackupWarning();const currentDate=today(),previousDate=lastCheckDate;if(currentDate===previousDate)return;lastCheckDate=currentDate;flushDeliverySave();if(selectedCalendarDate===previousDate)setCalendarDate(currentDate);if(selectedStoreId&&!$('delivery-screen').classList.contains('hidden')){if($('delivery-date').value===previousDate){clearDeliveryInputs();$('delivery-date').value=currentDate}syncTripForDate($('delivery-date').value);renderDelivery()}else syncTripForDate(tripSelectionDate());$('top-today').textContent=new Intl.DateTimeFormat(locale(),{weekday:'short',day:'numeric',month:'long'}).format(new Date());renderClients();renderWarehouse();renderGifts();renderInvoices();renderSummary();renderResults();renderReconciliation()}
+		function checkDate(){const currentDate=today(),previousDate=lastCheckDate;if(currentDate===previousDate)return;lastCheckDate=currentDate;flushDeliverySave();if(selectedCalendarDate===previousDate)setCalendarDate(currentDate);if(selectedStoreId&&!$('delivery-screen').classList.contains('hidden')){if($('delivery-date').value===previousDate){clearDeliveryInputs();$('delivery-date').value=currentDate}syncTripForDate($('delivery-date').value);renderDelivery()}else syncTripForDate(tripSelectionDate());$('top-today').textContent=new Intl.DateTimeFormat(locale(),{weekday:'short',day:'numeric',month:'long'}).format(new Date());renderClients();renderWarehouse();renderGifts();renderInvoices();renderSummary();renderResults();renderReconciliation()}
 		const accountingTimeFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Baku',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 		let lastCheckDate=today();setInterval(checkDate,60*1000);function scheduleDateCheck(){const parts=Object.fromEntries(accountingTimeFormat.formatToParts(new Date()).map(part=>[part.type,part.value])),elapsed=(Number(parts.hour)*3600+Number(parts.minute)*60+Number(parts.second))*1000+new Date().getMilliseconds();setTimeout(()=>{checkDate();scheduleDateCheck()},86400000-elapsed+100)}scheduleDateCheck();
 		document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')leavePage();else{checkDate();cloud.poll()}});document.addEventListener('freeze',leavePage);window.addEventListener('pagehide',leavePage);window.addEventListener('beforeunload',leavePage);
