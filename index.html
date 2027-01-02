@@ -246,7 +246,7 @@
 					<div class="page-head"><div><div class="eyebrow">Параметры приложения</div><h1 id="settings-history-title" data-i18n="page_settings" tabindex="0" aria-expanded="false" aria-controls="settings-history-control">Настройки</h1><div id="settings-history-control" class="hidden"><button id="settings-history-toggle" class="btn btn-gray" type="button" aria-pressed="false"></button></div></div></div>
 					<div class="panel"><div class="panel-head"><h2>Общие настройки</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Язык</label><select id="setting-language"><option value="ru">Русский</option><option value="az">Азербайджанский</option><option value="en">Английский</option></select></div><div class="field"><label>Валюта</label><select id="setting-currency"><option value="AZN">Азербайджанский манат</option><option value="RUB">Российский рубль</option><option value="USD">Доллар США</option></select></div><label class="check"><input type="checkbox" id="setting-dark">Темная тема</label><label class="check"><input type="checkbox" id="setting-mono">Черно-белый режим печати</label></div></div>
 					<div class="panel"><div class="panel-head"><h2>Информация о пользователях</h2></div><div class="panel-body grid grid-2"><div class="field"><label>Имя экспедитора</label><input id="setting-expeditor"></div><div class="field"><label>Имя поставщика</label><input id="setting-supplier"></div></div></div>
-					<div class="panel-note" id="app-version" style="text-align:center">1.0.34</div>
+					<div class="panel-note" id="app-version" style="text-align:center">1.0.35</div>
 				</section>
 			</main>
 		</div>
@@ -257,7 +257,7 @@
 		const KEY='hlebny-uchet-v1',STORAGE_VERSION=2;
 		const STORAGE={workspace:(user,workspace)=>`${KEY}:workspace:${user}:${workspace}`,active:user=>`${KEY}:active-workspace:${user}`,version:`${KEY}:version`};
 		// Bump this together with version.json when publishing a new application version.
-		const APP_VERSION='1.0.34';
+		const APP_VERSION='1.0.35';
 		const accountingDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Baku',year:'numeric',month:'2-digit',day:'2-digit'});
 		const today=()=>{const parts=Object.fromEntries(accountingDateFormat.formatToParts(new Date()).map(part=>[part.type,part.value]));return `${parts.year}-${parts.month}-${parts.day}`};
 		const defaults={products:[],stores:[],networkPrices:{},reports:[],loads:[],deliveryDrafts:[],debtTransactions:[],debtEntries:{},gifts:[],monthlySalesArchive:{},receiptMetadata:{},receivedInvoices:{},trips:['Утро','День','Вечер'],settings:{language:'ru',currency:'AZN',dark:true,monoPrint:false,expeditor:'Terlan',supplier:'Xirdalan zavod coreyi',deliveryHistoryLocked:true}};
@@ -499,7 +499,7 @@
 		}
 		function renderCloudState(){
 			const input=document.activeElement,editing=input?.matches?.(editableFields)&&!input.id.startsWith('cloud-');
-			if(editing){cloud.renderPending=true;return}
+			if(editing&&(!input.matches('[data-issued],[data-returned]')||deliveryInputEdited(input))){cloud.renderPending=true;return}
 			cloud.renderPending=false;
 			syncTripForDate(tripSelectionDate());
 			withPreservedInputs(()=>{initializeStorage();applySettings();renderHome();renderProducts();renderStores();renderClients();renderWarehouse();renderSummary();renderResults();renderGifts();renderInvoices();renderReconciliation();if(selectedStoreId&&!storeById(selectedStoreId))closeDelivery();else if(selectedStoreId)renderDelivery()});
@@ -549,6 +549,7 @@
 		}
 		function fieldValue(input){return input.type==='checkbox'?input.checked:input.value}
 		function fieldSet(input,value){if(input.type==='checkbox')input.checked=!!value;else input.value=value}
+		function deliveryInputEdited(input){return !!input?.matches?.('[data-issued],[data-returned]')&&(input.dataset.savedValue===undefined||input.value!==input.dataset.savedValue)}
 		function fieldScope(input){
 			if(input.hasAttribute('data-network-price'))return 'network-price';
 			if(input.hasAttribute('data-price-store')||input.hasAttribute('data-price-date'))return 'price';
@@ -597,7 +598,7 @@
 		}
 		function withPreservedInputs(callback){
 			const entries=inputSnapshot();callback();
-			for(const entry of entries){const panel=entry.input.closest('[data-price-panel]')?.dataset.pricePanel,replacement=[...document.querySelectorAll(editableFields)].find(field=>fieldKey(field)===entry.key&&(!panel||!entry.input.hasAttribute('data-network-price')||field.closest('[data-price-panel]')?.dataset.pricePanel===panel));if(!replacement||entry.delivery&&(!deliveryInputMatches(replacement)||replacement.disabled))continue;let input=entry.input;if(input!==replacement&&input.isConnected===false&&input.matches('[data-issued],[data-returned],[data-load]')){if(input.disabled!==replacement.disabled)input.disabled=replacement.disabled;replacement.replaceWith(input)}else if(input!==replacement)input=replacement;if(!entry.delivery&&(entry.focused||entry.recent))input.disabled=false;fieldSet(input,entry.value);if(entry.edited)input.dataset.edited=entry.edited;if(entry.editAt)input.dataset.editAt=entry.editAt;if(entry.focused&&!input.disabled){input.focus({preventScroll:true});if(typeof entry.start==='number')try{input.setSelectionRange(entry.start,entry.end)}catch{}}}
+			for(const entry of entries){const panel=entry.input.closest('[data-price-panel]')?.dataset.pricePanel,replacement=[...document.querySelectorAll(editableFields)].find(field=>fieldKey(field)===entry.key&&(!panel||!entry.input.hasAttribute('data-network-price')||field.closest('[data-price-panel]')?.dataset.pricePanel===panel));if(!replacement||entry.delivery&&(!deliveryInputMatches(replacement)||replacement.disabled))continue;if(entry.delivery&&!deliveryInputEdited(entry.input)&&entry.value!==fieldValue(replacement)){if(entry.focused)replacement.focus({preventScroll:true});continue}let input=entry.input;if(input!==replacement&&input.isConnected===false&&input.matches('[data-issued],[data-returned],[data-load]')){if(input.disabled!==replacement.disabled)input.disabled=replacement.disabled;replacement.replaceWith(input)}else if(input!==replacement)input=replacement;if(!entry.delivery&&(entry.focused||entry.recent))input.disabled=false;fieldSet(input,entry.value);if(entry.edited)input.dataset.edited=entry.edited;if(entry.editAt)input.dataset.editAt=entry.editAt;if(entry.focused&&!input.disabled){input.focus({preventScroll:true});if(typeof entry.start==='number')try{input.setSelectionRange(entry.start,entry.end)}catch{}}}
 		}
 		function trackInput(event){
 			const input=event.target;if(!input?.matches?.(editableFields))return;lastInputAt=Date.now();if(input.id&&input.id.startsWith('cloud-'))return;input.dataset.edited='true';input.dataset.editAt=String(lastInputAt);rememberManualDraft(input);
@@ -769,13 +770,14 @@ const cloud={
     cleanDeliveryState(cleaned);
     const previous=base?structuredClone(base):base;
     if(previous)cleanDeliveryState(previous);
-    const changes=rowChanges(previous,cleaned),deliveries=deliveryRows(cleaned);
+    const changes=rowChanges(previous,cleaned),deliveries=deliveryRows(cleaned),previousDeliveries=deliveryRows(previous||{});
     for(let index=changes.length-1;index>=0;index--){
       const change=changes[index];
       if(change.table!=='deliveries'||!change.value)continue;
       if(change.value.draft&&!deliveryHasProduct(change.value.draft)){
         const report=deliveries.get(change.id)?.report;
         if(report&&deliveryHasProduct(report))change.value.report=report;
+        else if(change.value.draft.cleared&&(deliveryHasProduct(previousDeliveries.get(change.id)?.draft)||deliveryHasProduct(previousDeliveries.get(change.id)?.report)))change.value.draft=null;
         else{console.warn('Skipped empty delivery draft without a product:',change.id);delete change.value.draft}
       }
       if(change.value.report&&!deliveryHasProduct(change.value.report)){console.warn('Skipped delivery report without a product:',change.id);delete change.value.report}
@@ -1416,7 +1418,7 @@ window.addEventListener('online',()=>{cloud.reconnected();cloudSync.connect()});
 			['pay-cash','pay-debt','undo-payment'].forEach(id=>{const button=$(id),type=id==='pay-cash'?'cash':id==='pay-debt'?'debt':null;button.disabled=historyLocked||(id==='undo-payment'?!locked:locked||summaryOnly||!canEdit||!products.length);button.style.opacity=button.disabled&&(!type||!paymentType)?'.55':'1';if(type){button.classList.toggle('payment-selected',paymentType===type);button.classList.toggle('payment-unselected',!!paymentType&&paymentType!==type);button.setAttribute('aria-pressed',String(paymentType===type))}});
 			calcDelivery();document.querySelectorAll('#route-trip-selector [data-trip]').forEach(b=>{const active=b.dataset.trip===deliveryTrip;b.classList.toggle('active',active);b.classList.toggle('route-locked',!routeCanOpen(date,b.dataset.trip));b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-describedby',!routeCanOpen(date,b.dataset.trip)?'delivery-load-notice-text':'')});
 		}
-		function readDeliveryItems(){const store=storeById(selectedStoreId),date=$('delivery-date').value||today(),report=matchingReport(),draft=state.deliveryDrafts.find(entry=>entry.key===deliveryDraftKey(store?.id,date,deliveryTrip)),saved=new Map((draft?.items||[]).map(item=>[item.productId,item]));for(const item of report?.items||[])if(!saved.has(item.productId))saved.set(item.productId,item);return deliveryProducts(report,draft).map(p=>{const previous=saved.get(p.id),old=report?.items?.find(item=>item.productId===p.id),issued=$('delivery-products').querySelector(`[data-issued="${p.id}"]`),returned=$('delivery-products').querySelector(`[data-returned="${p.id}"]`);return {productId:p.id,productName:p.name,price:deliveryItemPrice(store,p,date,old?.price??previous?.price),separate:old?.separate??previous?.separate??!!p.separate,issued:Number(deliveryInputMatches(issued,store?.id,date,deliveryTrip)?issued.value:previous?.issued)||0,returned:Number(deliveryInputMatches(returned,store?.id,date,deliveryTrip)?returned.value:previous?.returned)||0}})}
+		function readDeliveryItems(){const store=storeById(selectedStoreId),date=$('delivery-date').value||today(),report=matchingReport(),draft=state.deliveryDrafts.find(entry=>entry.key===deliveryDraftKey(store?.id,date,deliveryTrip)),saved=new Map((draft?.items||[]).map(item=>[item.productId,item]));if(!draft?.cleared)for(const item of report?.items||[])if(!saved.has(item.productId))saved.set(item.productId,item);return deliveryProducts(report,draft).map(p=>{const previous=saved.get(p.id),old=report?.items?.find(item=>item.productId===p.id),issued=$('delivery-products').querySelector(`[data-issued="${p.id}"]`),returned=$('delivery-products').querySelector(`[data-returned="${p.id}"]`);return {productId:p.id,productName:p.name,price:deliveryItemPrice(store,p,date,old?.price??previous?.price),separate:old?.separate??previous?.separate??!!p.separate,issued:Number(deliveryInputMatches(issued,store?.id,date,deliveryTrip)?issued.value:previous?.issued)||0,returned:Number(deliveryInputMatches(returned,store?.id,date,deliveryTrip)?returned.value:previous?.returned)||0}})}
 		function snapshotDeliveryItems(items,report){if(!report)return items;const previous=new Map((report.items||[]).map(item=>[item.productId,item]));return items.map(item=>{const old=previous.get(item.productId),product=state.products.find(product=>product.id===item.productId);return old?{...item,price:product?deliveryItemPrice(storeById(report.storeId),product,report.date,old.price??item.price):old.price??item.price,separate:old.separate??item.separate}:item})}
 		function deliveryDraftKey(storeId=selectedStoreId,date=$('delivery-date').value||today(),trip=deliveryTrip){return `${storeId}|${date}|${trip}`}
 		// An explicitly cleared delivery must override a locked report in sales without changing its payment history.
