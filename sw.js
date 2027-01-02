@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION='1.0.32';
+const APP_VERSION='1.0.33';
 const CACHE_NAME=`hlebny-uchet-app-${APP_VERSION}`;
 const appUrl=file=>new URL(file,self.registration.scope);
 
